@@ -15,7 +15,7 @@ Tarjetas de regalo con QR para entregar juegos digitales.
 1. Cloudflare → Storage & Databases → D1 → Create → nombre `digitales`. Copiar el ID en `wrangler.toml`.
 2. Workers & Pages → Create → Import a repository → elegir `digitales` de GitHub.
 3. En el Worker → Settings → Variables and Secrets → agregar secreto `ADMIN_PASS`.
-4. Settings → Domains & Routes → Custom domain → `digital.expressgames.com.ar` (requiere el DNS en Cloudflare).
+4. Settings → Domains & Routes → Custom domain → `digital.expressgame.com.ar` (requiere el DNS en Cloudflare).
 
 ## Probar en la compu
 `npm install`, crear `.dev.vars` con `ADMIN_PASS=algo`, y `npm run dev`.

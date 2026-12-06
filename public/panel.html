@@ -298,7 +298,7 @@ async function cargarBans() {
     $('.b-del', d).onclick = async () => { if (confirm('¿Borrar este banner?')) { await api('a/banners', { id: b.id, borrar: true }); cargarBans(); } };
   });
 }
-$('#nban').onclick = async () => { await api('a/banners', { titulo: 'Nuevo banner', sub: 'Mirá la tienda →', link: 'https://expressgames.com.ar' }); cargarBans(); };
+$('#nban').onclick = async () => { await api('a/banners', { titulo: 'Nuevo banner', sub: 'Mirá la tienda →', link: 'https://expressgame.com.ar' }); cargarBans(); };
 
 // ---- navegación ----
 $$('.tabs .btn').forEach((b) => b.onclick = () => {
