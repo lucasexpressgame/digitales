@@ -1,0 +1,17 @@
+@import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@700;900&family=Oswald:wght@500;700&family=Montserrat:wght@400;600;700&display=swap');
+:root{--n:#1A1837;--r:#E51B2A;--b:#4897D3;--t:#50BBB4;--o:#F6A023;--g:#E0E0DE}
+*{box-sizing:border-box}
+body{margin:0;font-family:Montserrat,system-ui,Arial,sans-serif;background:#f1f1ef;color:var(--n)}
+h1,h2,h3,.orb{font-family:Orbitron,'Arial Black',sans-serif}
+.osw{font-family:Oswald,sans-serif}
+.top{background:var(--n);padding:12px 16px;display:flex;align-items:center;gap:14px;color:#fff}
+.top img{height:40px}
+.btn{font-family:Oswald,sans-serif;font-size:19px;letter-spacing:.5px;padding:14px 22px;border:0;border-radius:12px;background:var(--r);color:#fff;cursor:pointer}
+.btn.az{background:var(--b)}.btn.tq{background:var(--t)}.btn.gr{background:#cfcfcc;color:var(--n)}.btn.os{background:var(--n)}
+.btn:disabled{opacity:.5}
+input,select,textarea{font:inherit;font-size:18px;padding:12px;border:2px solid #ccc;border-radius:10px;width:100%;background:#fff;color:var(--n)}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--b)}
+label{font-family:Oswald,sans-serif;font-size:15px;display:block;margin-bottom:4px}
+.caja{background:#fff;border-radius:14px;padding:16px;margin:12px}
+.err{color:var(--r);font-weight:700;min-height:1.4em}
+.oculto{display:none!important}

@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="es"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Tu juego · Express Game</title>
+<link rel="icon" href="/logo.png">
+<link rel="stylesheet" href="/eg.css">
+<style>
+body{max-width:520px;margin:0 auto;background:#f1f1ef}
+.top{justify-content:center}
+.hola{text-align:center;padding:20px 16px 4px}
+.hola h1{font-size:22px;margin:0 0 6px}
+.clave input{font-family:Orbitron,sans-serif;font-size:30px;text-align:center;letter-spacing:8px}
+.tag{display:inline-block;background:var(--b);color:#fff;border-radius:6px;padding:3px 9px;font-size:13px;font-weight:700}
+.juego h2{margin:8px 0 4px;font-size:24px}
+.cred{border:2px solid var(--n)}
+.fila{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0}
+.fila+.fila{border-top:1px solid #eee}
+.fila small{display:block;color:#777;font-size:12px}
+.fila b{font-size:17px;word-break:break-all}
+.cp{font-family:Oswald,sans-serif;background:var(--n);color:#fff;border:0;border-radius:8px;padding:10px 14px;font-size:16px;white-space:nowrap}
+.pasos ol{padding-left:22px;line-height:1.6;margin:8px 0 0}
+.video{aspect-ratio:16/9;border-radius:12px;overflow:hidden;background:var(--n)}
+.video iframe{width:100%;height:100%;border:0}
+.ban{display:block;margin:12px;border-radius:14px;overflow:hidden;color:#fff;text-decoration:none;font-family:Oswald,sans-serif}
+.ban img{display:block;width:100%}
+.ban .tx{padding:16px;font-size:21px}
+.ban small{display:block;font-family:Montserrat,sans-serif;font-size:13px;margin-top:2px}
+.espera{text-align:center}
+.espera .ico{font-size:46px}
+.pie{text-align:center;font-family:Oswald,sans-serif;font-size:12px;letter-spacing:4px;color:#888;padding:20px}
+</style></head>
+<body>
+<div class="top"><img src="/logo.png" alt="Express Game"></div>
+
+<div id="pedir">
+  <div class="hola"><h1>¡TU REGALO DIGITAL!</h1><div>Ingresá los datos de tu tarjeta</div></div>
+  <div class="caja clave">
+    <div id="campoNum"><label>N° de tarjeta</label><input id="num" inputmode="numeric" autocomplete="off" placeholder="0000"><br><br></div>
+    <label>Clave</label><input id="clave" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="••••">
+    <div class="err" id="err"></div>
+    <button class="btn" style="width:100%" id="entrar">VER MI JUEGO</button>
+  </div>
+</div>
+
+<div id="res" class="oculto"></div>
+<div class="pie">D I V E R S I Ó N &nbsp; I L I M I T A D A</div>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const m = location.pathname.match(/^\/t\/([A-Za-z0-9]+)/);
+const token = m ? m[1] : null;
+if (token) $('#campoNum').classList.add('oculto');
+
+function el(tag, attrs = {}, ...hijos) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === 'class') e.className = v; else if (k === 'style') e.style.cssText = v;
+    else if (k.startsWith('on')) e[k] = v; else e.setAttribute(k, v);
+  }
+  for (const h of hijos) if (h != null) e.append(h);
+  return e;
+}
+
+function banner(b) {
+  const a = el('a', { class: 'ban', href: b.link || '#', target: '_blank', rel: 'noopener' });
+  if (b.img) a.append(el('img', { src: b.img, alt: b.titulo || '' }));
+  else {
+    a.style.background = `linear-gradient(90deg, ${b.color || '#E51B2A'}, #1A1837)`;
+    a.append(el('div', { class: 'tx' }, b.titulo || '', b.sub ? el('small', {}, b.sub) : null));
+  }
+  return a;
+}
+
+function videoEmbed(url) {
+  if (!url) return null;
+  const y = url.match(/(?:youtu\.be\/|v=|shorts\/|embed\/)([\w-]{11})/);
+  if (!y) return el('a', { class: 'btn az', href: url, target: '_blank', style: 'display:block;text-align:center;text-decoration:none' }, '▶ VER VIDEO');
+  return el('div', { class: 'video' }, el('iframe', {
+    src: 'https://www.youtube-nocookie.com/embed/' + y[1], allow: 'fullscreen; picture-in-picture', allowfullscreen: ''
+  }));
+}
+
+function copiar(texto, boton) {
+  navigator.clipboard.writeText(texto).then(() => {
+    const t = boton.textContent; boton.textContent = '¡Copiado!'; setTimeout(() => boton.textContent = t, 1500);
+  });
+}
+
+function mostrar(d) {
+  $('#pedir').classList.add('oculto');
+  const r = $('#res'); r.innerHTML = ''; r.classList.remove('oculto');
+  const bs = d.banners || [];
+  if (bs[0]) r.append(banner(bs[0]));
+
+  if (d.estado === 'sinusar') {
+    r.append(el('div', { class: 'caja espera' }, el('div', { class: 'ico' }, '🎁'),
+      el('h3', {}, 'Esta tarjeta todavía no tiene un juego'), el('div', {}, 'Consultá en Express Game.')));
+  } else {
+    r.append(el('div', { class: 'caja juego' },
+      d.cat ? el('span', { class: 'tag' }, d.cat.nombre) : null,
+      el('h2', {}, d.juego),
+      d.cliente ? el('div', {}, `¡Hola ${d.cliente}! Este es tu juego.`) : null));
+
+    if (d.estado === 'pendiente') {
+      r.append(el('div', { class: 'caja espera' }, el('div', { class: 'ico' }, '⏳'),
+        el('h3', {}, 'Tu juego se está preparando'),
+        el('div', {}, 'En unas horas vas a ver acá los datos de la cuenta. Volvé a escanear la tarjeta o tocá actualizar.'),
+        el('br'), el('button', { class: 'btn tq', onclick: () => location.reload() }, 'ACTUALIZAR')));
+    } else {
+      const bm = el('button', { class: 'cp' }, 'Copiar');
+      bm.onclick = () => copiar(d.mail, bm);
+      const passTxt = el('b', {}, '••••••••');
+      const bv = el('button', { class: 'cp' }, 'Ver');
+      const bp = el('button', { class: 'cp' }, 'Copiar');
+      bv.onclick = () => { const o = passTxt.textContent === d.pass; passTxt.textContent = o ? '••••••••' : d.pass; bv.textContent = o ? 'Ver' : 'Ocultar'; };
+      bp.onclick = () => copiar(d.pass, bp);
+      r.append(el('div', { class: 'caja cred' },
+        el('div', { class: 'fila' }, el('div', {}, el('small', {}, 'Mail de la cuenta'), el('b', {}, d.mail)), bm),
+        el('div', { class: 'fila' }, el('div', {}, el('small', {}, 'Contraseña'), passTxt), el('div', { style: 'display:flex;gap:6px' }, bv, bp)),
+        d.nota ? el('div', { style: 'padding-top:8px;color:#555' }, d.nota) : null));
+    }
+
+    if (d.cat) {
+      const pasos = (d.cat.pasos || '').split('\n').map((s) => s.trim()).filter(Boolean);
+      if (pasos.length) r.append(el('div', { class: 'caja pasos' },
+        el('h3', { style: 'margin:0' }, 'Cómo descargarlo'), el('ol', {}, ...pasos.map((p) => el('li', {}, p)))));
+      const v = videoEmbed(d.cat.video);
+      if (v) r.append(el('div', { class: 'caja' }, v));
+    }
+  }
+  for (const b of bs.slice(1)) r.append(banner(b));
+}
+
+async function pedir(clave, num) {
+  $('#err').textContent = '';
+  $('#entrar').disabled = true;
+  try {
+    const res = await fetch('/api/ver', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(token ? { t: token, c: clave } : { n: num, c: clave }),
+    });
+    const d = await res.json();
+    if (!res.ok) { $('#err').textContent = d.error || 'Error'; localStorage.removeItem('eg_' + (token || '')); return; }
+    localStorage.setItem('eg_' + d.token, clave);
+    if (!token) history.replaceState(null, '', '/t/' + d.token);
+    mostrar(d);
+  } catch { $('#err').textContent = 'Sin conexión. Probá de nuevo.'; }
+  finally { $('#entrar').disabled = false; }
+}
+
+$('#entrar').onclick = () => pedir($('#clave').value.trim(), $('#num').value.trim());
+$('#clave').onkeydown = (e) => { if (e.key === 'Enter') $('#entrar').click(); };
+if (token && localStorage.getItem('eg_' + token)) pedir(localStorage.getItem('eg_' + token));
+</script>
+</body></html>

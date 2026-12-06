@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="es"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Panel · Entregas digitales</title>
+<link rel="icon" href="/logo.png">
+<link rel="stylesheet" href="/eg.css">
+<script src="/qr.js"></script>
+<style>
+.wrap{max-width:980px;margin:0 auto;padding:0 8px 40px}
+.top .tit{font-family:Oswald,sans-serif;font-size:20px;flex:1}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin:14px 12px}
+.tabs .btn{background:#fff;color:var(--n)}.tabs .btn.on{background:var(--r);color:#fff}
+.buscar{display:flex;gap:10px}.buscar input{font-family:Orbitron,sans-serif;font-size:22px}
+.filtros{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.filtros .btn{font-size:16px;padding:10px 16px}
+table{width:100%;border-collapse:collapse;font-size:16px}
+th,td{padding:12px 8px;border-bottom:1px solid #eee;text-align:left}
+th{font-family:Oswald,sans-serif;font-weight:500;color:#777}
+tbody tr{cursor:pointer}tbody tr:hover{background:#f6f6f4}
+.num{font-family:Orbitron,sans-serif;font-weight:700}
+.est{padding:4px 10px;border-radius:20px;font-weight:700;font-size:13px;white-space:nowrap}
+.e0{background:var(--g)}.e1{background:#fde0a6}.e2{background:#cdeeec;color:#1f6f6a}
+.form{display:grid;grid-template-columns:1fr 1fr;gap:12px}.form .full{grid-column:1/-1}
+.linkbox{background:#f4f4f2;border-radius:10px;padding:10px;font-size:14px;word-break:break-all}
+.acc{display:flex;gap:10px;flex-wrap:wrap}
+.msg{font-weight:700;color:var(--t);min-height:1.4em}
+.cat,.bn{border:2px solid #eee;border-radius:12px;padding:12px;margin-bottom:12px}
+#login{max-width:420px;margin:40px auto}
+/* hojas A4 */
+#hojas{display:flex;flex-direction:column;align-items:center;gap:16px;margin-top:16px}
+.a4{width:210mm;height:297mm;background:#fff;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;box-shadow:0 4px 20px #0003;flex:none}
+.card{position:relative;overflow:hidden;border:1px dashed #999;padding:8mm 9mm 6mm;display:flex;flex-direction:column;align-items:center;color:#fff;
+ background:radial-gradient(circle at 50% 38%,#2c2960 0,#1A1837 62%);-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.card .s{position:absolute;font-size:64px;font-weight:900;opacity:.35;text-shadow:0 0 14px currentColor}
+.s1{color:#50BBB4;top:-6px;left:-4px}.s2{color:#E51B2A;top:22%;right:-12px}.s3{color:#4897D3;bottom:18%;left:-10px}.s4{color:#ff5fb0;bottom:-10px;right:10px}
+.card .clogo{position:relative;width:46mm}
+.card .ctit{position:relative;font-family:Orbitron,sans-serif;font-size:24px;font-weight:900;line-height:1.05;text-align:center;margin:4mm 0 3mm}
+.card .ctit span{color:#F6A023;text-shadow:0 0 10px #f6a02388}
+.card .qr{position:relative;background:#fff;border-radius:10px;padding:6px;width:44mm;height:44mm;box-shadow:0 0 0 3px #E51B2A,0 0 18px #e51b2a88}
+.card .qr svg{width:100%;height:100%;display:block}
+.card .csub{position:relative;font-size:11px;margin-top:3mm;text-align:center}
+.card .cfoot{position:relative;margin-top:auto;width:100%;display:flex;justify-content:space-between;background:#fff;color:#1A1837;border-radius:10px;padding:5px 12px}
+.card .cfoot small{display:block;font-family:Oswald,sans-serif;font-size:10px;color:#777;letter-spacing:1px}
+.card .cfoot b{font-family:Orbitron,sans-serif;font-size:19px;letter-spacing:2px}
+.card .cfoot div:last-child{text-align:right}.card .cfoot div:last-child b{color:#E51B2A}
+.card .slog{position:relative;font-family:Oswald,sans-serif;font-size:9px;margin-top:2mm;opacity:.8}
+@media print{
+  body{background:#fff}
+  body>.top,#login,#app>*:not(#v-imp),#v-imp>*:not(#hojas){display:none!important}
+  #v-imp{display:block!important;margin:0;padding:0}
+  #hojas{display:block;margin:0}
+  .a4{box-shadow:none;page-break-after:always}
+  @page{size:A4;margin:0}
+}
+@media(max-width:640px){.form{grid-template-columns:1fr}th:nth-child(3),td:nth-child(3){display:none}}
+</style></head>
+<body>
+<div class="top"><img src="/logo.png" alt=""><div class="tit">ENTREGAS DIGITALES</div><button class="btn gr oculto" id="salir" style="font-size:15px;padding:8px 14px">Salir</button></div>
+
+<div class="wrap">
+  <div id="login" class="caja oculto">
+    <h2 style="margin-top:0">Entrar al panel</h2>
+    <label>Contraseña</label><input type="password" id="lpass">
+    <div class="err" id="lerr"></div>
+    <button class="btn" style="width:100%" id="lbtn">ENTRAR</button>
+  </div>
+
+  <div id="app" class="oculto">
+    <div class="tabs">
+      <button class="btn on" data-v="tar">Tarjetas</button>
+      <button class="btn" data-v="imp">Imprimir tarjetas</button>
+      <button class="btn" data-v="cat">Categorías</button>
+      <button class="btn" data-v="ban">Banners</button>
+    </div>
+
+    <!-- TARJETAS -->
+    <div id="v-tar">
+      <div class="caja">
+        <div class="buscar"><input id="q" placeholder="N° de tarjeta, juego o cliente" inputmode="search"><button class="btn" id="qbtn">BUSCAR</button></div>
+        <div class="filtros">
+          <button class="btn os" data-f="">Todas</button>
+          <button class="btn gr" data-f="pendientes">Falta cuenta</button>
+          <button class="btn gr" data-f="libres">Sin usar</button>
+          <button class="btn gr" data-f="listas">Listas</button>
+        </div>
+      </div>
+      <div class="caja oculto" id="editor"></div>
+      <div class="caja"><table><thead><tr><th>N°</th><th>Juego</th><th>Cliente</th><th>Estado</th></tr></thead><tbody id="lista"></tbody></table></div>
+    </div>
+
+    <!-- IMPRIMIR -->
+    <div id="v-imp" class="oculto">
+      <div class="caja">
+        <h3 style="margin-top:0">Tarjetas nuevas</h3>
+        <div class="acc" style="align-items:end">
+          <div style="width:160px"><label>Cantidad</label><input id="cant" type="number" min="1" max="200" value="8"></div>
+          <button class="btn" id="crear">CREAR E IMPRIMIR</button>
+        </div>
+        <p style="color:#777;margin-bottom:0">Salen 4 por hoja A4. Imprimí en color y sin márgenes ("Gráficos de fondo" activado).</p>
+      </div>
+      <div class="caja">
+        <h3 style="margin-top:0">Volver a imprimir</h3>
+        <div class="acc" style="align-items:end">
+          <div style="width:140px"><label>Desde N°</label><input id="desde" type="number"></div>
+          <div style="width:140px"><label>Hasta N°</label><input id="hasta" type="number"></div>
+          <button class="btn az" id="reimp">VER HOJAS</button>
+          <button class="btn tq oculto" id="print">🖨️ IMPRIMIR</button>
+        </div>
+      </div>
+      <div id="hojas"></div>
+    </div>
+
+    <!-- CATEGORÍAS -->
+    <div id="v-cat" class="oculto"><div class="caja">
+      <p style="margin-top:0">Cada categoría tiene sus pasos (uno por renglón) y su video de YouTube. Lo cargás una vez y lo ven todas las tarjetas de esa categoría.</p>
+      <div id="cats"></div>
+      <button class="btn az" id="ncat">+ NUEVA CATEGORÍA</button>
+    </div></div>
+
+    <!-- BANNERS -->
+    <div id="v-ban" class="oculto"><div class="caja">
+      <p style="margin-top:0">El primero va arriba de todo y el resto abajo. Si ponés link de imagen se muestra la imagen; si no, se arma con el texto y el color.</p>
+      <div id="bans"></div>
+      <button class="btn az" id="nban">+ NUEVO BANNER</button>
+    </div></div>
+  </div>
+</div>
+
+<script>
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const pad = (n) => String(n).padStart(4, '0');
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+let CATS = [];
+let filtro = '';
+
+async function api(ruta, datos) {
+  const r = await fetch('/api/' + ruta, datos === undefined ? {} : {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(datos),
+  });
+  if (r.status === 401) { verLogin(); throw new Error('login'); }
+  const d = await r.json();
+  if (!r.ok) { alert(d.error || 'Error'); throw new Error(d.error); }
+  return d;
+}
+
+function verLogin() { $('#login').classList.remove('oculto'); $('#app').classList.add('oculto'); $('#salir').classList.add('oculto'); }
+async function entrar() {
+  const r = await fetch('/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pass: $('#lpass').value }) });
+  if (!r.ok) { $('#lerr').textContent = (await r.json()).error; return; }
+  arrancar();
+}
+$('#lbtn').onclick = entrar;
+$('#lpass').onkeydown = (e) => { if (e.key === 'Enter') entrar(); };
+$('#salir').onclick = async () => { await fetch('/api/salir'); location.reload(); };
+
+function estado(t) {
+  if (!t.juego) return '<span class="est e0">Sin usar</span>';
+  if (!t.mail || !t.pass) return '<span class="est e1">Falta cuenta</span>';
+  return '<span class="est e2">Lista</span>';
+}
+const nombreCat = (id) => (CATS.find((c) => c.id === id) || {}).nombre || '';
+
+async function cargarLista() {
+  const q = $('#q').value.trim();
+  const filas = await api(`a/tarjetas?q=${encodeURIComponent(q)}&f=${filtro}`);
+  $('#lista').innerHTML = filas.map((t) => `<tr data-n="${t.num}"><td class="num">${pad(t.num)}</td>
+    <td>${esc(t.juego) || '—'}${t.cat ? ' · <small>' + esc(nombreCat(t.cat)) + '</small>' : ''}</td>
+    <td>${esc(t.cliente) || '—'}</td><td>${estado(t)}</td></tr>`).join('') ||
+    '<tr><td colspan="4">No hay tarjetas. Creá un lote en "Imprimir tarjetas".</td></tr>';
+  $$('#lista tr[data-n]').forEach((tr) => tr.onclick = () => abrir(filas.find((f) => f.num == tr.dataset.n)));
+  if (/^\d+$/.test(q) && filas.length === 1) abrir(filas[0]);
+}
+
+function abrir(t) {
+  const link = location.origin + '/t/' + t.token;
+  const ed = $('#editor');
+  ed.classList.remove('oculto');
+  ed.innerHTML = `<div class="form">
+    <div class="full" style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+      <h2 style="margin:0">TARJETA ${pad(t.num)}</h2>${estado(t)}</div>
+    <div><label>Categoría</label><select id="e-cat"><option value="">Elegí…</option>${CATS.map((c) => `<option value="${esc(c.id)}" ${c.id === t.cat ? 'selected' : ''}>${esc(c.nombre)}</option>`).join('')}</select></div>
+    <div><label>Juego</label><input id="e-juego" value="${esc(t.juego)}"></div>
+    <div><label>Cliente</label><input id="e-cliente" value="${esc(t.cliente)}"></div>
+    <div><label>Mail de la cuenta</label><input id="e-mail" value="${esc(t.mail)}" autocomplete="off"></div>
+    <div><label>Contraseña de la cuenta</label><input id="e-pass" value="${esc(t.pass)}" autocomplete="off"></div>
+    <div><label>Nota para el cliente (opcional)</label><input id="e-nota" value="${esc(t.nota)}"></div>
+    <div class="full acc"><button class="btn tq" id="e-ok" style="flex:1">GUARDAR</button><button class="btn gr" id="e-x">Cerrar</button></div>
+    <div class="full msg" id="e-msg"></div>
+    <div class="full linkbox">Clave: <b class="orb">${esc(t.clave)}</b> · Link: ${esc(link)}
+      <div class="acc" style="margin-top:8px"><button class="btn os" id="e-cp" style="font-size:15px;padding:8px 14px">Copiar link y clave</button>
+      <button class="btn gr" id="e-lib" style="font-size:15px;padding:8px 14px">Vaciar tarjeta</button></div></div>
+  </div>`;
+  ed.scrollIntoView({ behavior: 'smooth' });
+  $('#e-x').onclick = () => ed.classList.add('oculto');
+  $('#e-cp').onclick = () => navigator.clipboard.writeText(`Tu juego: ${link}\nClave: ${t.clave}`).then(() => $('#e-msg').textContent = 'Copiado');
+  $('#e-lib').onclick = async () => {
+    if (!confirm('¿Vaciar la tarjeta ' + pad(t.num) + '? Se borran juego, cliente y cuenta.')) return;
+    await api('a/liberar', { num: t.num }); ed.classList.add('oculto'); cargarLista();
+  };
+  $('#e-ok').onclick = async () => {
+    const d = { num: t.num };
+    for (const k of ['cat', 'juego', 'cliente', 'mail', 'pass', 'nota']) d[k] = $('#e-' + k).value.trim();
+    if (!d.juego) { $('#e-msg').textContent = 'Poné el nombre del juego'; return; }
+    await api('a/guardar', d);
+    $('#e-msg').textContent = '✔ Guardado';
+    Object.assign(t, d); cargarLista();
+  };
+}
+
+$('#qbtn').onclick = cargarLista;
+$('#q').onkeydown = (e) => { if (e.key === 'Enter') cargarLista(); };
+$$('.filtros .btn').forEach((b) => b.onclick = () => {
+  filtro = b.dataset.f;
+  $$('.filtros .btn').forEach((x) => x.className = 'btn ' + (x === b ? 'os' : 'gr'));
+  cargarLista();
+});
+
+// ---- impresión ----
+const SIMB = '<span class="s s1">△</span><span class="s s2">○</span><span class="s s3">✕</span><span class="s s4">□</span>';
+function qrSvg(texto) {
+  const q = qrcode(0, 'M'); q.addData(texto); q.make();
+  return q.createSvgTag({ cellSize: 4, margin: 1, scalable: true });
+}
+function armarHojas(tarjetas) {
+  const h = $('#hojas'); h.innerHTML = '';
+  for (let i = 0; i < tarjetas.length; i += 4) {
+    const hoja = document.createElement('div'); hoja.className = 'a4';
+    hoja.innerHTML = tarjetas.slice(i, i + 4).map((t) => `<div class="card">${SIMB}
+      <img class="clogo" src="/logo.png" alt="">
+      <div class="ctit">¡TU REGALO<br><span>DIGITAL!</span></div>
+      <div class="qr">${qrSvg(location.origin + '/t/' + t.token)}</div>
+      <div class="csub">Escaneá el código con la cámara del celu<br>o entrá a ${esc(location.host)}</div>
+      <div class="cfoot"><div><small>TARJETA N°</small><b>${pad(t.num)}</b></div><div><small>CLAVE</small><b>${esc(t.clave)}</b></div></div>
+      <div class="slog">D I V E R S I Ó N &nbsp; I L I M I T A D A</div></div>`).join('');
+    h.append(hoja);
+  }
+  $('#print').classList.toggle('oculto', !tarjetas.length);
+}
+async function verHojas(desde, hasta) {
+  armarHojas(await api(`a/imprimir?desde=${desde}&hasta=${hasta}`));
+}
+$('#crear').onclick = async () => {
+  const r = await api('a/lote', { cantidad: Number($('#cant').value) });
+  $('#desde').value = r.desde; $('#hasta').value = r.hasta;
+  await verHojas(r.desde, r.hasta);
+  setTimeout(() => window.print(), 400);
+};
+$('#reimp').onclick = () => verHojas($('#desde').value, $('#hasta').value);
+$('#print').onclick = () => window.print();
+
+// ---- categorías ----
+async function cargarCats() {
+  CATS = await api('a/categorias');
+  $('#cats').innerHTML = CATS.map((c, i) => `<div class="cat form" data-i="${i}">
+    <div><label>Nombre</label><input class="c-nombre" value="${esc(c.nombre)}"></div>
+    <div><label>Link del video (YouTube)</label><input class="c-video" value="${esc(c.video)}" placeholder="https://youtu.be/..."></div>
+    <div class="full"><label>Pasos (uno por renglón)</label><textarea class="c-pasos" rows="5">${esc(c.pasos)}</textarea></div>
+    <div class="full acc"><button class="btn tq c-ok">GUARDAR</button><span class="msg c-msg"></span></div></div>`).join('');
+  $$('#cats .cat').forEach((d) => $('.c-ok', d).onclick = async () => {
+    const c = CATS[d.dataset.i];
+    await api('a/categorias', { id: c.id, orden: c.orden, nombre: $('.c-nombre', d).value, video: $('.c-video', d).value, pasos: $('.c-pasos', d).value });
+    $('.c-msg', d).textContent = '✔ Guardado';
+    CATS = await api('a/categorias');
+  });
+}
+$('#ncat').onclick = async () => { await api('a/categorias', { nombre: 'Nueva categoría', orden: CATS.length }); cargarCats(); };
+
+// ---- banners ----
+async function cargarBans() {
+  const bs = await api('a/banners');
+  $('#bans').innerHTML = bs.map((b, i) => `<div class="bn form" data-i="${i}">
+    <div><label>Título</label><input class="b-titulo" value="${esc(b.titulo)}"></div>
+    <div><label>Subtítulo</label><input class="b-sub" value="${esc(b.sub)}"></div>
+    <div><label>Link al tocar (tu tienda, Instagram…)</label><input class="b-link" value="${esc(b.link)}"></div>
+    <div><label>Link de imagen (opcional)</label><input class="b-img" value="${esc(b.img)}"></div>
+    <div><label>Color</label><input class="b-color" type="color" value="${esc(b.color || '#E51B2A')}" style="height:50px"></div>
+    <div><label>Orden / visible</label><div class="acc"><input class="b-orden" type="number" value="${b.orden}" style="width:90px">
+      <label style="display:flex;align-items:center;gap:6px"><input class="b-act" type="checkbox" ${b.activo ? 'checked' : ''} style="width:24px;height:24px"> Visible</label></div></div>
+    <div class="full acc"><button class="btn tq b-ok">GUARDAR</button><button class="btn gr b-del">Borrar</button><span class="msg b-msg"></span></div></div>`).join('');
+  $$('#bans .bn').forEach((d) => {
+    const b = bs[d.dataset.i];
+    $('.b-ok', d).onclick = async () => {
+      await api('a/banners', { id: b.id, titulo: $('.b-titulo', d).value, sub: $('.b-sub', d).value, link: $('.b-link', d).value,
+        img: $('.b-img', d).value, color: $('.b-color', d).value, orden: $('.b-orden', d).value, activo: $('.b-act', d).checked });
+      $('.b-msg', d).textContent = '✔ Guardado';
+    };
+    $('.b-del', d).onclick = async () => { if (confirm('¿Borrar este banner?')) { await api('a/banners', { id: b.id, borrar: true }); cargarBans(); } };
+  });
+}
+$('#nban').onclick = async () => { await api('a/banners', { titulo: 'Nuevo banner', sub: 'Mirá la tienda →', link: 'https://expressgames.com.ar' }); cargarBans(); };
+
+// ---- navegación ----
+$$('.tabs .btn').forEach((b) => b.onclick = () => {
+  $$('.tabs .btn').forEach((x) => x.classList.toggle('on', x === b));
+  for (const v of ['tar', 'imp', 'cat', 'ban']) $('#v-' + v).classList.toggle('oculto', v !== b.dataset.v);
+  if (b.dataset.v === 'cat') cargarCats();
+  if (b.dataset.v === 'ban') cargarBans();
+});
+
+async function arrancar() {
+  try {
+    CATS = await api('a/categorias');
+    $('#login').classList.add('oculto'); $('#app').classList.remove('oculto'); $('#salir').classList.remove('oculto');
+    cargarLista();
+  } catch (e) { if (e.message !== 'login') throw e; }
+}
+arrancar();
+</script>
+</body></html>

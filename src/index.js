@@ -1,0 +1,288 @@
+// Express Game - Entregas digitales (Cloudflare Worker + D1)
+
+const ESQUEMA = [
+  `CREATE TABLE IF NOT EXISTS tarjetas (
+    num INTEGER PRIMARY KEY,
+    token TEXT UNIQUE NOT NULL,
+    clave TEXT NOT NULL,
+    cat TEXT DEFAULT '',
+    juego TEXT DEFAULT '',
+    cliente TEXT DEFAULT '',
+    mail TEXT DEFAULT '',
+    pass TEXT DEFAULT '',
+    nota TEXT DEFAULT '',
+    intentos INTEGER DEFAULT 0,
+    bloqueo INTEGER DEFAULT 0,
+    creada INTEGER,
+    vendida INTEGER,
+    cargada INTEGER,
+    visto INTEGER
+  )`,
+  `CREATE TABLE IF NOT EXISTS categorias (
+    id TEXT PRIMARY KEY,
+    nombre TEXT NOT NULL,
+    pasos TEXT DEFAULT '',
+    video TEXT DEFAULT '',
+    orden INTEGER DEFAULT 0
+  )`,
+  `CREATE TABLE IF NOT EXISTS banners (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    titulo TEXT DEFAULT '',
+    sub TEXT DEFAULT '',
+    img TEXT DEFAULT '',
+    link TEXT DEFAULT '',
+    color TEXT DEFAULT '#E51B2A',
+    activo INTEGER DEFAULT 1,
+    orden INTEGER DEFAULT 0
+  )`,
+];
+
+const CATS_INICIALES = [
+  ['ps5p', 'PS5 primaria'],
+  ['ps5s', 'PS5 secundaria'],
+  ['ps4p', 'PS4 primaria'],
+  ['ps4s', 'PS4 secundaria'],
+  ['switch', 'Nintendo Switch'],
+  ['xbox', 'Xbox'],
+];
+
+const MAX_INTENTOS = 8;
+const BLOQUEO_MS = 30 * 60 * 1000;
+const SESION_MS = 30 * 24 * 60 * 60 * 1000;
+
+let listo = false;
+async function iniciar(env) {
+  if (listo) return;
+  await env.DB.batch(ESQUEMA.map((s) => env.DB.prepare(s)));
+  const { n } = await env.DB.prepare('SELECT COUNT(*) AS n FROM categorias').first();
+  if (!n) {
+    await env.DB.batch(
+      CATS_INICIALES.map(([id, nombre], i) =>
+        env.DB.prepare('INSERT INTO categorias (id, nombre, pasos, orden) VALUES (?, ?, ?, ?)').bind(
+          id, nombre, 'Escribí acá los pasos, uno por renglón.', i
+        )
+      )
+    );
+  }
+  listo = true;
+}
+
+const HDR = { 'X-Robots-Tag': 'noindex, nofollow', 'Cache-Control': 'no-store' };
+const json = (data, status = 200, extra = {}) =>
+  new Response(JSON.stringify(data), {
+    status,
+    headers: { 'Content-Type': 'application/json; charset=utf-8', ...HDR, ...extra },
+  });
+
+function azar(largo, letras) {
+  const b = crypto.getRandomValues(new Uint8Array(largo));
+  let s = '';
+  for (const x of b) s += letras[x % letras.length];
+  return s;
+}
+const nuevoToken = () => azar(10, 'abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789');
+const nuevaClave = () => String(1000 + (crypto.getRandomValues(new Uint32Array(1))[0] % 9000));
+
+// ---- sesión del panel (cookie firmada con HMAC) ----
+async function firmar(env, texto) {
+  const key = await crypto.subtle.importKey(
+    'raw', new TextEncoder().encode(env.ADMIN_PASS + ':firma'),
+    { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']
+  );
+  const sig = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(texto));
+  return btoa(String.fromCharCode(...new Uint8Array(sig))).replace(/[+/=]/g, '');
+}
+async function esAdmin(req, env) {
+  if (!env.ADMIN_PASS) return false;
+  const m = (req.headers.get('Cookie') || '').match(/(?:^|;\s*)eg=([^;]+)/);
+  if (!m) return false;
+  const [vence, sig] = decodeURIComponent(m[1]).split('.');
+  if (!vence || Number(vence) < Date.now()) return false;
+  return sig === (await firmar(env, vence));
+}
+function iguales(a, b) {
+  if (typeof a !== 'string' || typeof b !== 'string' || a.length !== b.length) return false;
+  let r = 0;
+  for (let i = 0; i < a.length; i++) r |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return r === 0;
+}
+
+// ---- cliente ----
+async function ver(req, env) {
+  const { t, n, c } = await req.json().catch(() => ({}));
+  let fila = null;
+  if (t) fila = await env.DB.prepare('SELECT * FROM tarjetas WHERE token = ?').bind(String(t)).first();
+  else if (n) fila = await env.DB.prepare('SELECT * FROM tarjetas WHERE num = ?').bind(Number(n)).first();
+  if (!fila) return json({ error: 'No encontramos esa tarjeta. Revisá el número.' }, 404);
+
+  const ahora = Date.now();
+  if (fila.bloqueo > ahora) {
+    return json({ error: 'Demasiados intentos. Probá de nuevo en un rato.' }, 429);
+  }
+  if (!iguales(String(c || ''), fila.clave)) {
+    const intentos = fila.intentos + 1;
+    const bloqueo = intentos >= MAX_INTENTOS ? ahora + BLOQUEO_MS : 0;
+    await env.DB.prepare('UPDATE tarjetas SET intentos = ?, bloqueo = ? WHERE num = ?')
+      .bind(bloqueo ? 0 : intentos, bloqueo, fila.num).run();
+    return json({ error: 'Clave incorrecta.' }, 403);
+  }
+  await env.DB.prepare('UPDATE tarjetas SET intentos = 0, visto = ? WHERE num = ?').bind(ahora, fila.num).run();
+
+  const banners = (await env.DB.prepare(
+    'SELECT titulo, sub, img, link, color FROM banners WHERE activo = 1 ORDER BY orden, id'
+  ).all()).results;
+
+  if (!fila.juego) return json({ estado: 'sinusar', token: fila.token, banners });
+  const cat = await env.DB.prepare('SELECT nombre, pasos, video FROM categorias WHERE id = ?').bind(fila.cat).first();
+  const base = { token: fila.token, juego: fila.juego, cliente: fila.cliente, cat, banners };
+  if (!fila.mail || !fila.pass) return json({ estado: 'pendiente', ...base });
+  return json({ estado: 'lista', ...base, mail: fila.mail, pass: fila.pass, nota: fila.nota });
+}
+
+// ---- panel ----
+async function login(req, env) {
+  const { pass } = await req.json().catch(() => ({}));
+  if (!env.ADMIN_PASS || !iguales(String(pass || ''), env.ADMIN_PASS)) {
+    await new Promise((r) => setTimeout(r, 800));
+    return json({ error: 'Contraseña incorrecta.' }, 403);
+  }
+  const vence = String(Date.now() + SESION_MS);
+  const valor = encodeURIComponent(vence + '.' + (await firmar(env, vence)));
+  return json({ ok: true }, 200, {
+    'Set-Cookie': `eg=${valor}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${SESION_MS / 1000}`,
+  });
+}
+
+async function admin(req, env, ruta) {
+  const db = env.DB;
+  const body = req.method === 'POST' ? await req.json().catch(() => ({})) : {};
+  const url = new URL(req.url);
+
+  if (ruta === 'tarjetas') {
+    const q = (url.searchParams.get('q') || '').trim();
+    const filtro = url.searchParams.get('f') || '';
+    let sql = 'SELECT num, token, clave, cat, juego, cliente, mail, pass, nota, vendida, cargada, visto FROM tarjetas';
+    const w = [], args = [];
+    if (q) {
+      if (/^\d+$/.test(q)) { w.push('num = ?'); args.push(Number(q)); }
+      else { w.push('(juego LIKE ? OR cliente LIKE ? OR mail LIKE ?)'); args.push(`%${q}%`, `%${q}%`, `%${q}%`); }
+    }
+    if (filtro === 'pendientes') w.push("juego != '' AND (mail = '' OR pass = '')");
+    if (filtro === 'libres') w.push("juego = ''");
+    if (filtro === 'listas') w.push("juego != '' AND mail != '' AND pass != ''");
+    if (w.length) sql += ' WHERE ' + w.join(' AND ');
+    sql += ' ORDER BY num DESC LIMIT 200';
+    return json((await db.prepare(sql).bind(...args).all()).results);
+  }
+
+  if (ruta === 'guardar') {
+    const num = Number(body.num);
+    const f = await db.prepare('SELECT * FROM tarjetas WHERE num = ?').bind(num).first();
+    if (!f) return json({ error: 'No existe esa tarjeta' }, 404);
+    const v = (k) => String(body[k] ?? f[k] ?? '').trim();
+    const ahora = Date.now();
+    const juego = v('juego'), mail = v('mail'), pass = v('pass');
+    await db.prepare(
+      'UPDATE tarjetas SET cat = ?, juego = ?, cliente = ?, mail = ?, pass = ?, nota = ?, vendida = ?, cargada = ? WHERE num = ?'
+    ).bind(
+      v('cat'), juego, v('cliente'), mail, pass, v('nota'),
+      juego ? (f.vendida || ahora) : null,
+      mail && pass ? (f.cargada || ahora) : null,
+      num
+    ).run();
+    return json({ ok: true });
+  }
+
+  if (ruta === 'liberar') {
+    await db.prepare(
+      "UPDATE tarjetas SET cat='', juego='', cliente='', mail='', pass='', nota='', vendida=NULL, cargada=NULL, visto=NULL WHERE num = ?"
+    ).bind(Number(body.num)).run();
+    return json({ ok: true });
+  }
+
+  if (ruta === 'lote') {
+    const cant = Math.min(Math.max(Number(body.cantidad) || 4, 1), 200);
+    const { m } = await db.prepare('SELECT COALESCE(MAX(num), 0) AS m FROM tarjetas').first();
+    const ahora = Date.now();
+    const stmts = [];
+    for (let i = 1; i <= cant; i++) {
+      stmts.push(db.prepare('INSERT INTO tarjetas (num, token, clave, creada) VALUES (?, ?, ?, ?)')
+        .bind(m + i, nuevoToken(), nuevaClave(), ahora));
+    }
+    await db.batch(stmts);
+    return json({ desde: m + 1, hasta: m + cant });
+  }
+
+  if (ruta === 'imprimir') {
+    const desde = Number(url.searchParams.get('desde')), hasta = Number(url.searchParams.get('hasta'));
+    return json((await db.prepare('SELECT num, token, clave FROM tarjetas WHERE num BETWEEN ? AND ? ORDER BY num')
+      .bind(desde, hasta).all()).results);
+  }
+
+  if (ruta === 'categorias') {
+    if (req.method === 'POST') {
+      const id = String(body.id || '').trim() || nuevoToken().toLowerCase();
+      await db.prepare(
+        'INSERT INTO categorias (id, nombre, pasos, video, orden) VALUES (?, ?, ?, ?, ?) ' +
+        'ON CONFLICT(id) DO UPDATE SET nombre = excluded.nombre, pasos = excluded.pasos, video = excluded.video, orden = excluded.orden'
+      ).bind(id, String(body.nombre || 'Nueva'), String(body.pasos || ''), String(body.video || ''), Number(body.orden) || 0).run();
+      return json({ ok: true });
+    }
+    return json((await db.prepare('SELECT * FROM categorias ORDER BY orden, nombre').all()).results);
+  }
+
+  if (ruta === 'banners') {
+    if (req.method === 'POST') {
+      if (body.borrar) {
+        await db.prepare('DELETE FROM banners WHERE id = ?').bind(Number(body.id)).run();
+        return json({ ok: true });
+      }
+      const vals = [String(body.titulo || ''), String(body.sub || ''), String(body.img || ''), String(body.link || ''),
+        String(body.color || '#E51B2A'), body.activo === false ? 0 : 1, Number(body.orden) || 0];
+      if (body.id) {
+        await db.prepare('UPDATE banners SET titulo=?, sub=?, img=?, link=?, color=?, activo=?, orden=? WHERE id=?')
+          .bind(...vals, Number(body.id)).run();
+      } else {
+        await db.prepare('INSERT INTO banners (titulo, sub, img, link, color, activo, orden) VALUES (?,?,?,?,?,?,?)')
+          .bind(...vals).run();
+      }
+      return json({ ok: true });
+    }
+    return json((await db.prepare('SELECT * FROM banners ORDER BY orden, id').all()).results);
+  }
+
+  return json({ error: 'No existe' }, 404);
+}
+
+async function pagina(env, req, archivo) {
+  const r = await env.ASSETS.fetch(new URL('/' + archivo, req.url));
+  const res = new Response(r.body, r);
+  for (const [k, v] of Object.entries(HDR)) res.headers.set(k, v);
+  return res;
+}
+
+export default {
+  async fetch(req, env) {
+    const url = new URL(req.url);
+    const p = url.pathname;
+    try {
+      if (p === '/robots.txt') return new Response('User-agent: *\nDisallow: /\n', { headers: { 'Content-Type': 'text/plain' } });
+      if (p.startsWith('/api/')) {
+        await iniciar(env);
+        if (p === '/api/ver' && req.method === 'POST') return ver(req, env);
+        if (p === '/api/login' && req.method === 'POST') return login(req, env);
+        if (p === '/api/salir') return json({ ok: true }, 200, { 'Set-Cookie': 'eg=; Path=/; Max-Age=0' });
+        if (p.startsWith('/api/a/')) {
+          if (!(await esAdmin(req, env))) return json({ error: 'login' }, 401);
+          return admin(req, env, p.slice(7));
+        }
+        return json({ error: 'No existe' }, 404);
+      }
+      if (p === '/' || p.startsWith('/t/')) return pagina(env, req, 'ver');
+      if (p === '/panel' || p === '/panel/') return pagina(env, req, 'panel');
+      return env.ASSETS.fetch(req);
+    } catch (e) {
+      return json({ error: 'Error del servidor', detalle: String(e && e.message || e) }, 500);
+    }
+  },
+};
