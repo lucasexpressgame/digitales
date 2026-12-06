@@ -100,13 +100,20 @@ function mostrar(d) {
     r.append(el('div', { class: 'caja juego' },
       d.cat ? el('span', { class: 'tag' }, d.cat.nombre) : null,
       el('h2', {}, d.juego),
-      d.cliente ? el('div', {}, `¡Hola ${d.cliente}! Este es tu juego.`) : null));
+      d.cliente ? el('div', {}, `¡Hola ${d.cliente}! ${d.cat && d.cat.tipo === 'codigo' ? 'Este es tu código.' : 'Este es tu juego.'}`) : null));
 
     if (d.estado === 'pendiente') {
       r.append(el('div', { class: 'caja espera' }, el('div', { class: 'ico' }, '⏳'),
         el('h3', {}, 'Tu juego se está preparando'),
-        el('div', {}, 'En unas horas vas a ver acá los datos de la cuenta. Volvé a escanear la tarjeta o tocá actualizar.'),
+        el('div', {}, 'En unas horas vas a ver acá tus datos. Volvé a escanear la tarjeta o tocá actualizar.'),
         el('br'), el('button', { class: 'btn tq', onclick: () => location.reload() }, 'ACTUALIZAR')));
+    } else if (d.codigo) {
+      const bc = el('button', { class: 'cp' }, 'Copiar');
+      bc.onclick = () => copiar(d.codigo, bc);
+      r.append(el('div', { class: 'caja cred' },
+        el('div', { class: 'fila' }, el('div', {}, el('small', {}, 'Tu código'),
+          el('b', { class: 'orb', style: 'font-size:20px;letter-spacing:1px' }, d.codigo)), bc),
+        d.nota ? el('div', { style: 'padding-top:8px;color:#555' }, d.nota) : null));
     } else {
       const bm = el('button', { class: 'cp' }, 'Copiar');
       bm.onclick = () => copiar(d.mail, bm);
@@ -124,7 +131,7 @@ function mostrar(d) {
     if (d.cat) {
       const pasos = (d.cat.pasos || '').split('\n').map((s) => s.trim()).filter(Boolean);
       if (pasos.length) r.append(el('div', { class: 'caja pasos' },
-        el('h3', { style: 'margin:0' }, 'Cómo descargarlo'), el('ol', {}, ...pasos.map((p) => el('li', {}, p)))));
+        el('h3', { style: 'margin:0' }, d.codigo ? 'Cómo canjearlo' : 'Cómo descargarlo'), el('ol', {}, ...pasos.map((p) => el('li', {}, p)))));
       const v = videoEmbed(d.cat.video);
       if (v) r.append(el('div', { class: 'caja' }, v));
     }

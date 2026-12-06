@@ -79,7 +79,7 @@ tbody tr{cursor:pointer}tbody tr:hover{background:#f6f6f4}
         <div class="buscar"><input id="q" placeholder="N° de tarjeta, juego o cliente" inputmode="search"><button class="btn" id="qbtn">BUSCAR</button></div>
         <div class="filtros">
           <button class="btn os" data-f="">Todas</button>
-          <button class="btn gr" data-f="pendientes">Falta cuenta</button>
+          <button class="btn gr" data-f="pendientes">Falta cargar</button>
           <button class="btn gr" data-f="libres">Sin usar</button>
           <button class="btn gr" data-f="listas">Listas</button>
         </div>
@@ -156,7 +156,7 @@ $('#salir').onclick = async () => { await fetch('/api/salir'); location.reload()
 
 function estado(t) {
   if (!t.juego) return '<span class="est e0">Sin usar</span>';
-  if (!t.mail || !t.pass) return '<span class="est e1">Falta cuenta</span>';
+  if (!t.cargada) return '<span class="est e1">Falta cargar</span>';
   return '<span class="est e2">Lista</span>';
 }
 const nombreCat = (id) => (CATS.find((c) => c.id === id) || {}).nombre || '';
@@ -182,8 +182,8 @@ function abrir(t) {
     <div><label>Categoría</label><select id="e-cat"><option value="">Elegí…</option>${CATS.map((c) => `<option value="${esc(c.id)}" ${c.id === t.cat ? 'selected' : ''}>${esc(c.nombre)}</option>`).join('')}</select></div>
     <div><label>Juego</label><input id="e-juego" value="${esc(t.juego)}"></div>
     <div><label>Cliente</label><input id="e-cliente" value="${esc(t.cliente)}"></div>
-    <div><label>Mail de la cuenta</label><input id="e-mail" value="${esc(t.mail)}" autocomplete="off"></div>
-    <div><label>Contraseña de la cuenta</label><input id="e-pass" value="${esc(t.pass)}" autocomplete="off"></div>
+    <div id="e-mailbox"><label>Mail de la cuenta</label><input id="e-mail" value="${esc(t.mail)}" autocomplete="off"></div>
+    <div><label id="e-passlbl">Contraseña de la cuenta</label><input id="e-pass" value="${esc(t.pass)}" autocomplete="off"></div>
     <div><label>Nota para el cliente (opcional)</label><input id="e-nota" value="${esc(t.nota)}"></div>
     <div class="full acc"><button class="btn tq" id="e-ok" style="flex:1">GUARDAR</button><button class="btn gr" id="e-x">Cerrar</button></div>
     <div class="full msg" id="e-msg"></div>
@@ -192,6 +192,14 @@ function abrir(t) {
       <button class="btn gr" id="e-lib" style="font-size:15px;padding:8px 14px">Vaciar tarjeta</button></div></div>
   </div>`;
   ed.scrollIntoView({ behavior: 'smooth' });
+  const tipo = () => (CATS.find((c) => c.id === $('#e-cat').value) || {}).tipo;
+  const ajustar = () => {
+    const cod = tipo() === 'codigo';
+    $('#e-mailbox').classList.toggle('oculto', cod);
+    $('#e-passlbl').textContent = cod ? 'Código' : 'Contraseña de la cuenta';
+    $('#e-juego').placeholder = cod ? 'Ej: Tarjeta PSN 20 USD' : '';
+  };
+  $('#e-cat').onchange = ajustar; ajustar();
   $('#e-x').onclick = () => ed.classList.add('oculto');
   $('#e-cp').onclick = () => navigator.clipboard.writeText(`Tu juego: ${link}\nClave: ${t.clave}`).then(() => $('#e-msg').textContent = 'Copiado');
   $('#e-lib').onclick = async () => {
@@ -201,10 +209,11 @@ function abrir(t) {
   $('#e-ok').onclick = async () => {
     const d = { num: t.num };
     for (const k of ['cat', 'juego', 'cliente', 'mail', 'pass', 'nota']) d[k] = $('#e-' + k).value.trim();
-    if (!d.juego) { $('#e-msg').textContent = 'Poné el nombre del juego'; return; }
+    if (!d.juego) { $('#e-msg').textContent = 'Poné el nombre del juego o del código'; return; }
+    if (tipo() === 'codigo') d.mail = '';
     await api('a/guardar', d);
     $('#e-msg').textContent = '✔ Guardado';
-    Object.assign(t, d); cargarLista();
+    $('#q').value = String(t.num); cargarLista();
   };
 }
 
@@ -255,11 +264,12 @@ async function cargarCats() {
   $('#cats').innerHTML = CATS.map((c, i) => `<div class="cat form" data-i="${i}">
     <div><label>Nombre</label><input class="c-nombre" value="${esc(c.nombre)}"></div>
     <div><label>Link del video (YouTube)</label><input class="c-video" value="${esc(c.video)}" placeholder="https://youtu.be/..."></div>
+    <div><label>Qué se entrega</label><select class="c-tipo"><option value="cuenta">Cuenta (mail y contraseña)</option><option value="codigo" ${c.tipo === 'codigo' ? 'selected' : ''}>Código</option></select></div>
     <div class="full"><label>Pasos (uno por renglón)</label><textarea class="c-pasos" rows="5">${esc(c.pasos)}</textarea></div>
     <div class="full acc"><button class="btn tq c-ok">GUARDAR</button><span class="msg c-msg"></span></div></div>`).join('');
   $$('#cats .cat').forEach((d) => $('.c-ok', d).onclick = async () => {
     const c = CATS[d.dataset.i];
-    await api('a/categorias', { id: c.id, orden: c.orden, nombre: $('.c-nombre', d).value, video: $('.c-video', d).value, pasos: $('.c-pasos', d).value });
+    await api('a/categorias', { id: c.id, orden: c.orden, nombre: $('.c-nombre', d).value, video: $('.c-video', d).value, tipo: $('.c-tipo', d).value, pasos: $('.c-pasos', d).value });
     $('.c-msg', d).textContent = '✔ Guardado';
     CATS = await api('a/categorias');
   });

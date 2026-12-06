@@ -23,6 +23,7 @@ const ESQUEMA = [
     nombre TEXT NOT NULL,
     pasos TEXT DEFAULT '',
     video TEXT DEFAULT '',
+    tipo TEXT DEFAULT 'cuenta',
     orden INTEGER DEFAULT 0
   )`,
   `CREATE TABLE IF NOT EXISTS banners (
@@ -43,6 +44,9 @@ const CATS_INICIALES = [
   ['ps4s', 'PS4 secundaria'],
   ['ps5p', 'PS5 primaria'],
   ['ps5s', 'PS5 secundaria'],
+  ['psnusa', 'Código PSN USA', 'codigo'],
+  ['psnar', 'Código PSN Argentina', 'codigo'],
+  ['roblox', 'Código Roblox', 'codigo'],
 ];
 
 const MAX_INTENTOS = 8;
@@ -56,9 +60,9 @@ async function iniciar(env) {
   const { n } = await env.DB.prepare('SELECT COUNT(*) AS n FROM categorias').first();
   if (!n) {
     await env.DB.batch(
-      CATS_INICIALES.map(([id, nombre], i) =>
-        env.DB.prepare('INSERT INTO categorias (id, nombre, pasos, orden) VALUES (?, ?, ?, ?)').bind(
-          id, nombre, 'Escribí acá los pasos, uno por renglón.', i
+      CATS_INICIALES.map(([id, nombre, tipo = 'cuenta'], i) =>
+        env.DB.prepare('INSERT INTO categorias (id, nombre, pasos, tipo, orden) VALUES (?, ?, ?, ?, ?)').bind(
+          id, nombre, 'Escribí acá los pasos, uno por renglón.', tipo, i
         )
       )
     );
@@ -132,9 +136,10 @@ async function ver(req, env) {
   ).all()).results;
 
   if (!fila.juego) return json({ estado: 'sinusar', token: fila.token, banners });
-  const cat = await env.DB.prepare('SELECT nombre, pasos, video FROM categorias WHERE id = ?').bind(fila.cat).first();
+  const cat = await env.DB.prepare('SELECT nombre, pasos, video, tipo FROM categorias WHERE id = ?').bind(fila.cat).first();
   const base = { token: fila.token, juego: fila.juego, cliente: fila.cliente, cat, banners };
-  if (!fila.mail || !fila.pass) return json({ estado: 'pendiente', ...base });
+  if (!fila.cargada) return json({ estado: 'pendiente', ...base });
+  if (cat && cat.tipo === 'codigo') return json({ estado: 'lista', ...base, codigo: fila.pass, nota: fila.nota });
   return json({ estado: 'lista', ...base, mail: fila.mail, pass: fila.pass, nota: fila.nota });
 }
 
@@ -166,9 +171,9 @@ async function admin(req, env, ruta) {
       if (/^\d+$/.test(q)) { w.push('num = ?'); args.push(Number(q)); }
       else { w.push('(juego LIKE ? OR cliente LIKE ? OR mail LIKE ?)'); args.push(`%${q}%`, `%${q}%`, `%${q}%`); }
     }
-    if (filtro === 'pendientes') w.push("juego != '' AND (mail = '' OR pass = '')");
+    if (filtro === 'pendientes') w.push("juego != '' AND cargada IS NULL");
     if (filtro === 'libres') w.push("juego = ''");
-    if (filtro === 'listas') w.push("juego != '' AND mail != '' AND pass != ''");
+    if (filtro === 'listas') w.push('cargada IS NOT NULL');
     if (w.length) sql += ' WHERE ' + w.join(' AND ');
     sql += ' ORDER BY num DESC LIMIT 200';
     return json((await db.prepare(sql).bind(...args).all()).results);
@@ -181,12 +186,14 @@ async function admin(req, env, ruta) {
     const v = (k) => String(body[k] ?? f[k] ?? '').trim();
     const ahora = Date.now();
     const juego = v('juego'), mail = v('mail'), pass = v('pass');
+    const cat = await db.prepare('SELECT tipo FROM categorias WHERE id = ?').bind(v('cat')).first();
+    const completa = juego && pass && (mail || (cat && cat.tipo === 'codigo'));
     await db.prepare(
       'UPDATE tarjetas SET cat = ?, juego = ?, cliente = ?, mail = ?, pass = ?, nota = ?, vendida = ?, cargada = ? WHERE num = ?'
     ).bind(
       v('cat'), juego, v('cliente'), mail, pass, v('nota'),
       juego ? (f.vendida || ahora) : null,
-      mail && pass ? (f.cargada || ahora) : null,
+      completa ? (f.cargada || ahora) : null,
       num
     ).run();
     return json({ ok: true });
@@ -222,9 +229,10 @@ async function admin(req, env, ruta) {
     if (req.method === 'POST') {
       const id = String(body.id || '').trim() || nuevoToken().toLowerCase();
       await db.prepare(
-        'INSERT INTO categorias (id, nombre, pasos, video, orden) VALUES (?, ?, ?, ?, ?) ' +
-        'ON CONFLICT(id) DO UPDATE SET nombre = excluded.nombre, pasos = excluded.pasos, video = excluded.video, orden = excluded.orden'
-      ).bind(id, String(body.nombre || 'Nueva'), String(body.pasos || ''), String(body.video || ''), Number(body.orden) || 0).run();
+        'INSERT INTO categorias (id, nombre, pasos, video, tipo, orden) VALUES (?, ?, ?, ?, ?, ?) ' +
+        'ON CONFLICT(id) DO UPDATE SET nombre = excluded.nombre, pasos = excluded.pasos, video = excluded.video, tipo = excluded.tipo, orden = excluded.orden'
+      ).bind(id, String(body.nombre || 'Nueva'), String(body.pasos || ''), String(body.video || ''),
+        body.tipo === 'codigo' ? 'codigo' : 'cuenta', Number(body.orden) || 0).run();
       return json({ ok: true });
     }
     return json((await db.prepare('SELECT * FROM categorias ORDER BY orden, nombre').all()).results);
