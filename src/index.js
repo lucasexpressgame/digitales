@@ -38,12 +38,11 @@ const ESQUEMA = [
 ];
 
 const CATS_INICIALES = [
-  ['ps5p', 'PS5 primaria'],
-  ['ps5s', 'PS5 secundaria'],
+  ['ps3', 'PS3'],
   ['ps4p', 'PS4 primaria'],
   ['ps4s', 'PS4 secundaria'],
-  ['switch', 'Nintendo Switch'],
-  ['xbox', 'Xbox'],
+  ['ps5p', 'PS5 primaria'],
+  ['ps5s', 'PS5 secundaria'],
 ];
 
 const MAX_INTENTOS = 8;
