@@ -10,4 +10,4 @@ run_worker_first = true
 [[d1_databases]]
 binding = "DB"
 database_name = "digitales"
-database_id = "PEGAR_ID_DE_D1"
+database_id = "fea6366b-53ae-4539-98ac-9d347ea9e9b6"
