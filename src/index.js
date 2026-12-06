@@ -71,6 +71,14 @@ async function iniciar(env) {
 }
 
 const HDR = { 'X-Robots-Tag': 'noindex, nofollow', 'Cache-Control': 'no-store' };
+const ORIGENES = ['https://digital.expressgame.com.ar', 'https://lucasexpressgame.github.io'];
+function cors(req) {
+  const o = req.headers.get('Origin') || '';
+  return ORIGENES.includes(o) || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(o)
+    ? { 'Access-Control-Allow-Origin': o, 'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+        'Access-Control-Allow-Methods': 'GET, POST, OPTIONS', 'Access-Control-Max-Age': '86400', Vary: 'Origin' }
+    : {};
+}
 const json = (data, status = 200, extra = {}) =>
   new Response(JSON.stringify(data), {
     status,
@@ -97,7 +105,8 @@ async function firmar(env, texto) {
 }
 async function esAdmin(req, env) {
   if (!env.ADMIN_PASS) return false;
-  const m = (req.headers.get('Cookie') || '').match(/(?:^|;\s*)eg=([^;]+)/);
+  const b = (req.headers.get('Authorization') || '').match(/^Bearer\s+(\S+)/);
+  const m = b || (req.headers.get('Cookie') || '').match(/(?:^|;\s*)eg=([^;]+)/);
   if (!m) return false;
   const [vence, sig] = decodeURIComponent(m[1]).split('.');
   if (!vence || Number(vence) < Date.now()) return false;
@@ -151,8 +160,9 @@ async function login(req, env) {
     return json({ error: 'Contraseña incorrecta.' }, 403);
   }
   const vence = String(Date.now() + SESION_MS);
-  const valor = encodeURIComponent(vence + '.' + (await firmar(env, vence)));
-  return json({ ok: true }, 200, {
+  const sesion = vence + '.' + (await firmar(env, vence));
+  const valor = encodeURIComponent(sesion);
+  return json({ ok: true, sesion }, 200, {
     'Set-Cookie': `eg=${valor}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${SESION_MS / 1000}`,
   });
 }
@@ -268,6 +278,18 @@ async function pagina(env, req, archivo) {
   return res;
 }
 
+async function api(req, env, p) {
+  await iniciar(env);
+  if (p === '/api/ver' && req.method === 'POST') return ver(req, env);
+  if (p === '/api/login' && req.method === 'POST') return login(req, env);
+  if (p === '/api/salir') return json({ ok: true }, 200, { 'Set-Cookie': 'eg=; Path=/; Max-Age=0' });
+  if (p.startsWith('/api/a/')) {
+    if (!(await esAdmin(req, env))) return json({ error: 'login' }, 401);
+    return admin(req, env, p.slice(7));
+  }
+  return json({ error: 'No existe' }, 404);
+}
+
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
@@ -275,17 +297,15 @@ export default {
     try {
       if (p === '/robots.txt') return new Response('User-agent: *\nDisallow: /\n', { headers: { 'Content-Type': 'text/plain' } });
       if (p.startsWith('/api/')) {
-        await iniciar(env);
-        if (p === '/api/ver' && req.method === 'POST') return ver(req, env);
-        if (p === '/api/login' && req.method === 'POST') return login(req, env);
-        if (p === '/api/salir') return json({ ok: true }, 200, { 'Set-Cookie': 'eg=; Path=/; Max-Age=0' });
-        if (p.startsWith('/api/a/')) {
-          if (!(await esAdmin(req, env))) return json({ error: 'login' }, 401);
-          return admin(req, env, p.slice(7));
-        }
-        return json({ error: 'No existe' }, 404);
+        const ch = cors(req);
+        if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: ch });
+        const res = await api(req, env, p);
+        for (const [k, v] of Object.entries(ch)) res.headers.set(k, v);
+        return res;
       }
-      if (p === '/' || p.startsWith('/t/')) return pagina(env, req, 'ver');
+      const t = p.match(/^\/t\/([A-Za-z0-9]+)\/?$/);
+      if (t) return Response.redirect(url.origin + '/?t=' + t[1], 302);
+      if (p === '/') return pagina(env, req, 'ver');
       if (p === '/panel' || p === '/panel/') return pagina(env, req, 'panel');
       return env.ASSETS.fetch(req);
     } catch (e) {

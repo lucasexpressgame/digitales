@@ -3,8 +3,9 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
 <title>Tu juego · Express Game</title>
-<link rel="icon" href="/logo.png">
-<link rel="stylesheet" href="/eg.css">
+<link rel="icon" href="logo.png">
+<link rel="stylesheet" href="eg.css">
+<script src="cfg.js"></script>
 <style>
 body{max-width:520px;margin:0 auto;background:#f1f1ef}
 .top{justify-content:center}
@@ -31,7 +32,7 @@ body{max-width:520px;margin:0 auto;background:#f1f1ef}
 .pie{text-align:center;font-family:Oswald,sans-serif;font-size:12px;letter-spacing:4px;color:#888;padding:20px}
 </style></head>
 <body>
-<div class="top"><img src="/logo.png" alt="Express Game"></div>
+<div class="top"><img src="logo.png" alt="Express Game"></div>
 
 <div id="pedir">
   <div class="hola"><h1>¡TU REGALO DIGITAL!</h1><div>Ingresá los datos de tu tarjeta</div></div>
@@ -48,8 +49,8 @@ body{max-width:520px;margin:0 auto;background:#f1f1ef}
 
 <script>
 const $ = (s) => document.querySelector(s);
-const m = location.pathname.match(/^\/t\/([A-Za-z0-9]+)/);
-const token = m ? m[1] : null;
+const m = location.pathname.match(/\/t\/([A-Za-z0-9]+)/);
+const token = m ? m[1] : (new URLSearchParams(location.search).get('t') || null);
 if (token) $('#campoNum').classList.add('oculto');
 
 function el(tag, attrs = {}, ...hijos) {
@@ -143,14 +144,14 @@ async function pedir(clave, num) {
   $('#err').textContent = '';
   $('#entrar').disabled = true;
   try {
-    const res = await fetch('/api/ver', {
+    const res = await fetch(API + '/api/ver', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(token ? { t: token, c: clave } : { n: num, c: clave }),
     });
     const d = await res.json();
     if (!res.ok) { $('#err').textContent = d.error || 'Error'; localStorage.removeItem('eg_' + (token || '')); return; }
     localStorage.setItem('eg_' + d.token, clave);
-    if (!token) history.replaceState(null, '', '/t/' + d.token);
+    if (!token) history.replaceState(null, '', '?t=' + d.token);
     mostrar(d);
   } catch { $('#err').textContent = 'Sin conexión. Probá de nuevo.'; }
   finally { $('#entrar').disabled = false; }
