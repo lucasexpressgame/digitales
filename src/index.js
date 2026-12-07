@@ -58,6 +58,7 @@ const AJUSTES_INICIALES = {
   whatsapp: '',
   wa_texto: 'Hola! Tengo la tarjeta N° {num} de Express Game.',
   pin_emp: '',
+  link_claude: '',
   wa_aviso: '¡Hola! Ya está listo {juego} en la tarjeta N° {num} de Express Game 🎮 Ya se puede escanear el QR.',
 };
 async function leerAjustes(env) {

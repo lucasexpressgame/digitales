@@ -87,7 +87,7 @@ tbody tr{cursor:pointer}tbody tr:hover{background:#f6f6f4}
 @media(max-width:640px){.form{grid-template-columns:1fr}th:nth-child(3),td:nth-child(3){display:none}}
 </style></head>
 <body>
-<div class="top"><img src="logo.png" alt=""><div class="tit">ENTREGAS DIGITALES</div><button class="btn gr oculto" id="salir" style="font-size:15px;padding:8px 14px">Salir</button></div>
+<div class="top"><img src="logo.png" alt=""><div class="tit">ENTREGAS DIGITALES</div><a class="btn oculto" id="claude" target="_blank" style="font-size:15px;padding:8px 14px;background:#F6A023;color:#1A1837;text-decoration:none">🎨 Pedir etiqueta</a><button class="btn gr oculto" id="salir" style="font-size:15px;padding:8px 14px">Salir</button></div>
 
 <div class="wrap">
   <div id="login" class="caja oculto">
@@ -174,6 +174,7 @@ tbody tr{cursor:pointer}tbody tr:hover{background:#f6f6f4}
       <div class="full"><label>Mensaje que se arma al tocar WhatsApp ({num} = N° de tarjeta)</label><input id="a-wa_texto"></div>
       <div class="full"><label>Clave para empleados (entran a la pantalla de Ventas: anotan ventas y ven si se envió, no ven cuentas)</label><input id="a-pin_emp" autocomplete="off" placeholder="Mínimo 6 caracteres">
         <div style="font-size:14px;margin-top:4px">Pantalla de empleados: <a id="a-link" target="_blank"></a></div></div>
+      <div class="full"><label>Link del chat con Claude para pedir etiquetas (botón naranja "🎨 Pedir etiqueta" de arriba)</label><input id="a-link_claude" placeholder="Pegá acá la dirección de esa conversación (https://claude.ai/...)"></div>
       <div class="full"><label>Aviso que le mandás al cliente cuando cargás la cuenta ({num}, {juego}, {cliente})</label><textarea id="a-wa_aviso" rows="2"></textarea></div>
       <div class="full"><label>Mensaje si la tarjeta todavía no tiene juego</label><textarea id="a-msg_sinusar" rows="3"></textarea></div>
       <div class="full"><label>Mensaje mientras preparás la cuenta</label><textarea id="a-msg_pendiente" rows="3"></textarea></div>
@@ -540,7 +541,7 @@ async function cargarBans() {
 $('#nban').onclick = async () => { await api('a/banners', { titulo: 'Nuevo banner', sub: 'Mirá la tienda →', link: 'https://expressgame.com.ar' }); cargarBans(); };
 
 // ---- ajustes ----
-const AJ = ['whatsapp', 'wa_texto', 'wa_aviso', 'pin_emp', 'msg_sinusar', 'msg_pendiente'];
+const AJ = ['whatsapp', 'wa_texto', 'wa_aviso', 'pin_emp', 'link_claude', 'msg_sinusar', 'msg_pendiente'];
 async function cargarAjustes() {
   const a = await api('a/ajustes');
   for (const k of AJ) $('#a-' + k).value = a[k] || '';
@@ -551,6 +552,7 @@ $('#a-ok').onclick = async () => {
   const d = {}; for (const k of AJ) d[k] = $('#a-' + k).value;
   if (d.pin_emp.trim() && d.pin_emp.trim().length < 6) { $('#a-msg').textContent = 'La clave de empleados tiene que tener al menos 6 caracteres'; return; }
   await api('a/ajustes', d); $('#a-msg').textContent = '✔ Guardado';
+  const l = /^https:\/\//.test(d.link_claude.trim()) ? d.link_claude.trim() : ''; $('#claude').href = l || '#'; $('#claude').classList.toggle('oculto', !l);
 };
 
 // ---- imagen de banner: se achica y se guarda ----
@@ -581,6 +583,7 @@ async function arrancar() {
     CATS = await api('a/categorias');
     $('#login').classList.add('oculto'); $('#app').classList.remove('oculto'); $('#salir').classList.remove('oculto');
     cargarLista();
+    api('a/ajustes').then((a) => { const l = /^https:\/\//.test(a.link_claude || '') ? a.link_claude : ''; $('#claude').href = l || '#'; $('#claude').classList.toggle('oculto', !l); });
   } catch (e) { if (e.message !== 'login') throw e; }
 }
 arrancar();
