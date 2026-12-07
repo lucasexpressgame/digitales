@@ -80,8 +80,11 @@ tbody tr{cursor:pointer}tbody tr:hover{background:#f6f6f4}
   body{background:#fff}
   body>.top,#login,#app>*:not(#v-imp),#v-imp>*:not(#hojas){display:none!important}
   #v-imp{display:block!important;margin:0;padding:0}
-  #hojas{display:block;margin:0}
-  .a4{box-shadow:none;page-break-after:always}
+  html,body,.wrap,#app{margin:0!important;padding:0!important}
+  #hojas{display:block;margin:0;padding:0;gap:0}
+  .a4{box-shadow:none;margin:0;height:296.5mm;overflow:hidden;break-after:page;page-break-after:always}
+  .a4:last-child{break-after:auto;page-break-after:auto}
+  .a4.sobre svg{height:296.5mm}
   @page{size:A4;margin:0}
 }
 @media(max-width:640px){.form{grid-template-columns:1fr}th:nth-child(3),td:nth-child(3){display:none}}
