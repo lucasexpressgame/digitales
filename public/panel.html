@@ -255,8 +255,10 @@ function abrir(t) {
   if (t.conportada) api('a/tarjeta?num=' + t.num).then((f) => { if (portada === null) verFoto(f.portada); });
   $('#e-file').onchange = async (e) => { if (e.target.files[0]) { portada = await achicar(e.target.files[0], 900); verFoto(portada); $('#e-msg').textContent = 'Foto lista, tocá GUARDAR'; } };
   $('#e-sinfoto').onclick = () => { portada = ''; verFoto(''); $('#e-msg').textContent = 'Tocá GUARDAR para quitarla'; };
-  $('#e-sob').onclick = () => {
-    const d = { juego: $('#e-juego').value.trim(), cliente: $('#e-cliente').value.trim(), cat: $('#e-cat').value };
+  $('#e-sob').onclick = async () => {
+    let tapa = portada;
+    if (tapa === null) tapa = t.conportada ? (await api('a/tarjeta?num=' + t.num)).portada || '' : '';
+    const d = { juego: $('#e-juego').value.trim(), cliente: $('#e-cliente').value.trim(), cat: $('#e-cat').value, portada: tapa };
     $('.tabs .btn[data-v=imp]').click();
     armarSobres([d]);
     setTimeout(() => window.print(), 600);
@@ -354,6 +356,8 @@ function sobreHtml(t) {
   const juego = t && t.juego ? esc(t.juego) + (nombreCat(t.cat) ? ' · ' + esc(nombreCat(t.cat)) : '') : '';
   const para = t && t.cliente ? esc(t.cliente) : '';
   const N = '#1A1837';
+  const tapa = t && t.portada ? t.portada : '';
+  const tx = tapa ? 89 : 63;
   return `<div class="a4 sobre"><svg viewBox="0 0 210 297" xmlns="http://www.w3.org/2000/svg">
   <defs><radialGradient id="gs" cx="50%" cy="40%" r="70%"><stop offset="0" stop-color="#2c2960"/><stop offset="1" stop-color="${N}"/></radialGradient></defs>
   <!-- solapas -->
@@ -364,8 +368,8 @@ function sobreHtml(t) {
   ${copos(30, 64, 19, 148, 14)}${copos(161, 64, 19, 148, 14)}${copos(52, 218, 106, 55, 22)}
   <!-- sello de la solapa (queda atrás, por eso va dado vuelta) -->
   <g transform="rotate(180 105 40)">
-    <circle cx="105" cy="40" r="9" fill="#F6A023"/>${regalo(105, 44, N, .8)}
-    <text x="105" y="56" text-anchor="middle" font-family="Oswald,sans-serif" font-size="4.2" fill="#fff" letter-spacing=".4">¡NO ABRIR HASTA NAVIDAD!</text>
+    <text x="105" y="44" text-anchor="middle" font-family="Orbitron,sans-serif" font-weight="900" font-size="6.5" fill="#fff">¡NO ABRIR</text>
+    <text x="105" y="53" text-anchor="middle" font-family="Orbitron,sans-serif" font-weight="900" font-size="6.5" fill="#F6A023">HASTA NAVIDAD!</text>
   </g>
   <!-- frente -->
   <rect x="49" y="60" width="112" height="156" fill="url(#gs)"/>
@@ -377,13 +381,19 @@ function sobreHtml(t) {
   <text x="105" y="117" text-anchor="middle" font-family="Orbitron,sans-serif" font-weight="900" font-size="11" fill="#F6A023">DIGITAL!</text>
   ${arbol(62, 140, 1.15)}${regalo(78, 140, '#E51B2A')}${regalo(92, 140, '#4897D3', .8)}${regalo(120, 140, '#F6A023', .9)}${regalo(133, 140, '#50BBB4', .75)}${arbol(148, 140, 1.15)}
   <rect x="49" y="140" width="112" height="1.2" fill="#ffffff55"/>
-  <rect x="58" y="150" width="94" height="44" rx="4" fill="#fff"/>
-  <text x="63" y="159" font-family="Oswald,sans-serif" font-size="4" fill="#777" letter-spacing=".5">PARA:</text>
-  <text x="76" y="159.5" font-family="Montserrat,sans-serif" font-weight="700" font-size="6" fill="${N}">${para}</text>
-  <line x1="63" y1="171" x2="147" y2="171" stroke="#ddd" stroke-width=".4"/>
-  <text x="63" y="179" font-family="Oswald,sans-serif" font-size="4" fill="#777" letter-spacing=".5">JUEGO:</text>
-  <text x="105" y="189" text-anchor="middle" font-family="Orbitron,sans-serif" font-weight="900" font-size="${juego.length > 26 ? 4.6 : 6}" fill="${N}">${juego}</text>
-  <text x="105" y="206" text-anchor="middle" font-family="Oswald,sans-serif" font-size="4" fill="#fff" letter-spacing="1.6" xml:space="preserve">DIVERSIÓN  ILIMITADA</text>
+  <rect x="58" y="147" width="94" height="38" rx="4" fill="#fff"/>
+  ${tapa ? `<clipPath id="ct"><rect x="61" y="150" width="24" height="32" rx="2"/></clipPath><image href="${esc(tapa)}" x="61" y="150" width="24" height="32" preserveAspectRatio="xMidYMid slice" clip-path="url(#ct)"/>` : ''}
+  <text x="${tx}" y="155" font-family="Oswald,sans-serif" font-size="4" fill="#777" letter-spacing=".5">PARA:</text>
+  <text x="${tx + 13}" y="155.5" font-family="Montserrat,sans-serif" font-weight="700" font-size="5.5" fill="${N}">${para}</text>
+  <line x1="${tx}" y1="164" x2="147" y2="164" stroke="#ddd" stroke-width=".4"/>
+  <text x="${tx}" y="171" font-family="Oswald,sans-serif" font-size="4" fill="#777" letter-spacing=".5">JUEGO:</text>
+  <text x="${(tx + 147) / 2}" y="180" text-anchor="middle" font-family="Orbitron,sans-serif" font-weight="900" font-size="${juego.length > (tapa ? 18 : 26) ? 4.2 : 5.5}" fill="${N}">${juego}</text>
+  <!-- cómo se usa -->
+  <rect x="58" y="189" width="94" height="15" rx="7.5" fill="#F6A023"/>
+  <g transform="translate(64 191.5)"><rect width="6" height="10" rx="1.2" fill="${N}"/><rect x="1.2" y="1.5" width="3.6" height="5.8" fill="#fff"/><rect x="1.8" y="2.3" width="1.1" height="1.1" fill="${N}"/><rect x="3.1" y="2.3" width="1.1" height="1.1" fill="${N}"/><rect x="1.8" y="3.6" width="1.1" height="1.1" fill="${N}"/><rect x="3.1" y="5.5" width="1.1" height="1.1" fill="${N}"/></g>
+  <text x="74" y="195.3" font-family="Oswald,sans-serif" font-weight="700" font-size="4.3" fill="${N}">ADENTRO ESTÁ TU TARJETA</text>
+  <text x="74" y="201" font-family="Montserrat,sans-serif" font-weight="700" font-size="3.6" fill="${N}">Escaneá el QR y ¡ya tenés tu juego!</text>
+  <text x="105" y="211" text-anchor="middle" font-family="Oswald,sans-serif" font-size="3.6" fill="#fff" letter-spacing="1.6" xml:space="preserve">DIVERSIÓN  ILIMITADA</text>
   <!-- líneas de doblez -->
   <g stroke="#bbb" stroke-width=".3" stroke-dasharray="1.5 1.2" fill="none">
     <line x1="49" y1="60" x2="161" y2="60"/><line x1="49" y1="216" x2="161" y2="216"/>
