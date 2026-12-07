@@ -72,6 +72,7 @@ tbody tr{cursor:pointer}tbody tr:hover{background:#f6f6f4}
       <button class="btn" data-v="imp">Imprimir tarjetas</button>
       <button class="btn" data-v="cat">Categorías</button>
       <button class="btn" data-v="ban">Banners</button>
+      <button class="btn" data-v="aju">Mensajes y WhatsApp</button>
     </div>
 
     <!-- TARJETAS -->
@@ -116,6 +117,15 @@ tbody tr{cursor:pointer}tbody tr:hover{background:#f6f6f4}
       <p style="margin-top:0">Cada categoría tiene sus pasos (uno por renglón) y su video de YouTube. Lo cargás una vez y lo ven todas las tarjetas de esa categoría.</p>
       <div id="cats"></div>
       <button class="btn az" id="ncat">+ NUEVA CATEGORÍA</button>
+    </div></div>
+
+    <!-- AJUSTES -->
+    <div id="v-aju" class="oculto"><div class="caja form">
+      <div class="full"><label>WhatsApp (con código de país, ej: 5492211234567)</label><input id="a-whatsapp" inputmode="tel"></div>
+      <div class="full"><label>Mensaje que se arma al tocar WhatsApp ({num} = N° de tarjeta)</label><input id="a-wa_texto"></div>
+      <div class="full"><label>Mensaje si la tarjeta todavía no tiene juego</label><textarea id="a-msg_sinusar" rows="3"></textarea></div>
+      <div class="full"><label>Mensaje mientras preparás la cuenta</label><textarea id="a-msg_pendiente" rows="3"></textarea></div>
+      <div class="full acc"><button class="btn tq" id="a-ok">GUARDAR</button><span class="msg" id="a-msg"></span></div>
     </div></div>
 
     <!-- BANNERS -->
@@ -288,7 +298,10 @@ async function cargarBans() {
     <div><label>Título</label><input class="b-titulo" value="${esc(b.titulo)}"></div>
     <div><label>Subtítulo</label><input class="b-sub" value="${esc(b.sub)}"></div>
     <div><label>Link al tocar (tu tienda, Instagram…)</label><input class="b-link" value="${esc(b.link)}"></div>
-    <div><label>Link de imagen (opcional)</label><input class="b-img" value="${esc(b.img)}"></div>
+    <div><label>Imagen (opcional)</label><input class="b-file" type="file" accept="image/*">
+      <input class="b-img" type="hidden" value="${esc(b.img)}">
+      ${b.img ? `<img src="${esc(b.img)}" style="width:100%;margin-top:6px;border-radius:8px">` : ''}
+      ${b.img ? '<button class="btn gr b-sinimg" style="font-size:14px;padding:6px 12px;margin-top:6px">Quitar imagen</button>' : ''}</div>
     <div><label>Color</label><input class="b-color" type="color" value="${esc(b.color || '#E51B2A')}" style="height:50px"></div>
     <div><label>Orden / visible</label><div class="acc"><input class="b-orden" type="number" value="${b.orden}" style="width:90px">
       <label style="display:flex;align-items:center;gap:6px"><input class="b-act" type="checkbox" ${b.activo ? 'checked' : ''} style="width:24px;height:24px"> Visible</label></div></div>
@@ -299,18 +312,51 @@ async function cargarBans() {
       await api('a/banners', { id: b.id, titulo: $('.b-titulo', d).value, sub: $('.b-sub', d).value, link: $('.b-link', d).value,
         img: $('.b-img', d).value, color: $('.b-color', d).value, orden: $('.b-orden', d).value, activo: $('.b-act', d).checked });
       $('.b-msg', d).textContent = '✔ Guardado';
+      cargarBans();
     };
+    $('.b-file', d).onchange = async (e) => {
+      if (!e.target.files[0]) return;
+      $('.b-img', d).value = await achicar(e.target.files[0]);
+      $('.b-msg', d).textContent = 'Imagen lista, tocá GUARDAR';
+    };
+    if ($('.b-sinimg', d)) $('.b-sinimg', d).onclick = () => { $('.b-img', d).value = ''; $('.b-msg', d).textContent = 'Tocá GUARDAR para quitarla'; };
     $('.b-del', d).onclick = async () => { if (confirm('¿Borrar este banner?')) { await api('a/banners', { id: b.id, borrar: true }); cargarBans(); } };
   });
 }
 $('#nban').onclick = async () => { await api('a/banners', { titulo: 'Nuevo banner', sub: 'Mirá la tienda →', link: 'https://expressgame.com.ar' }); cargarBans(); };
 
+// ---- ajustes ----
+const AJ = ['whatsapp', 'wa_texto', 'msg_sinusar', 'msg_pendiente'];
+async function cargarAjustes() {
+  const a = await api('a/ajustes');
+  for (const k of AJ) $('#a-' + k).value = a[k] || '';
+}
+$('#a-ok').onclick = async () => {
+  const d = {}; for (const k of AJ) d[k] = $('#a-' + k).value;
+  await api('a/ajustes', d); $('#a-msg').textContent = '✔ Guardado';
+};
+
+// ---- imagen de banner: se achica y se guarda ----
+function achicar(file) {
+  return new Promise((ok, mal) => {
+    const img = new Image();
+    img.onload = () => {
+      const w = Math.min(1000, img.width), h = Math.round(img.height * w / img.width);
+      const c = document.createElement('canvas'); c.width = w; c.height = h;
+      c.getContext('2d').drawImage(img, 0, 0, w, h);
+      ok(c.toDataURL('image/jpeg', 0.82));
+    };
+    img.onerror = mal; img.src = URL.createObjectURL(file);
+  });
+}
+
 // ---- navegación ----
 $$('.tabs .btn').forEach((b) => b.onclick = () => {
   $$('.tabs .btn').forEach((x) => x.classList.toggle('on', x === b));
-  for (const v of ['tar', 'imp', 'cat', 'ban']) $('#v-' + v).classList.toggle('oculto', v !== b.dataset.v);
+  for (const v of ['tar', 'imp', 'cat', 'ban', 'aju']) $('#v-' + v).classList.toggle('oculto', v !== b.dataset.v);
   if (b.dataset.v === 'cat') cargarCats();
   if (b.dataset.v === 'ban') cargarBans();
+  if (b.dataset.v === 'aju') cargarAjustes();
 });
 
 async function arrancar() {

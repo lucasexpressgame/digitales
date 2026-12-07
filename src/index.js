@@ -26,6 +26,7 @@ const ESQUEMA = [
     tipo TEXT DEFAULT 'cuenta',
     orden INTEGER DEFAULT 0
   )`,
+  `CREATE TABLE IF NOT EXISTS ajustes (clave TEXT PRIMARY KEY, valor TEXT DEFAULT '')`,
   `CREATE TABLE IF NOT EXISTS banners (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     titulo TEXT DEFAULT '',
@@ -48,6 +49,19 @@ const CATS_INICIALES = [
   ['psnar', 'Código PSN Argentina', 'codigo'],
   ['roblox', 'Código Roblox', 'codigo'],
 ];
+
+const AJUSTES_INICIALES = {
+  msg_sinusar: 'Esta tarjeta todavía no tiene un juego asignado. Consultanos por WhatsApp.',
+  msg_pendiente: '¡Estamos preparando tu juego! En breve vas a ver acá los datos de tu cuenta. Volvé a escanear la tarjeta en un rato.',
+  whatsapp: '',
+  wa_texto: 'Hola! Tengo la tarjeta N° {num} de Express Game.',
+};
+async function leerAjustes(env) {
+  const filas = (await env.DB.prepare('SELECT clave, valor FROM ajustes').all()).results;
+  const a = { ...AJUSTES_INICIALES };
+  for (const f of filas) a[f.clave] = f.valor;
+  return a;
+}
 
 const MAX_INTENTOS = 8;
 const BLOQUEO_MS = 30 * 60 * 1000;
@@ -144,9 +158,11 @@ async function ver(req, env) {
     'SELECT titulo, sub, img, link, color FROM banners WHERE activo = 1 ORDER BY orden, id'
   ).all()).results;
 
-  if (!fila.juego) return json({ estado: 'sinusar', token: fila.token, banners });
+  const aj = await leerAjustes(env);
+  const extra = { num: fila.num, ajustes: aj };
+  if (!fila.juego) return json({ estado: 'sinusar', token: fila.token, banners, ...extra });
   const cat = await env.DB.prepare('SELECT nombre, pasos, video, tipo FROM categorias WHERE id = ?').bind(fila.cat).first();
-  const base = { token: fila.token, juego: fila.juego, cliente: fila.cliente, cat, banners };
+  const base = { token: fila.token, juego: fila.juego, cliente: fila.cliente, cat, banners, ...extra };
   if (!fila.cargada) return json({ estado: 'pendiente', ...base });
   if (cat && cat.tipo === 'codigo') return json({ estado: 'lista', ...base, codigo: fila.pass, nota: fila.nota });
   return json({ estado: 'lista', ...base, mail: fila.mail, pass: fila.pass, nota: fila.nota });
@@ -246,6 +262,17 @@ async function admin(req, env, ruta) {
       return json({ ok: true });
     }
     return json((await db.prepare('SELECT * FROM categorias ORDER BY orden, nombre').all()).results);
+  }
+
+  if (ruta === 'ajustes') {
+    if (req.method === 'POST') {
+      const stmts = Object.keys(AJUSTES_INICIALES).filter((k) => k in body).map((k) =>
+        db.prepare('INSERT INTO ajustes (clave, valor) VALUES (?, ?) ON CONFLICT(clave) DO UPDATE SET valor = excluded.valor')
+          .bind(k, String(body[k] ?? '').trim()));
+      if (stmts.length) await db.batch(stmts);
+      return json({ ok: true });
+    }
+    return json(await leerAjustes(env));
   }
 
   if (ruta === 'banners') {

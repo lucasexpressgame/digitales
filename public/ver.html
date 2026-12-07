@@ -29,6 +29,7 @@ body{max-width:520px;margin:0 auto;background:#f1f1ef}
 .ban small{display:block;font-family:Montserrat,sans-serif;font-size:13px;margin-top:2px}
 .espera{text-align:center}
 .espera .ico{font-size:46px}
+.wa{display:block;margin:12px;padding:16px;border-radius:14px;background:#25D366;color:#fff;text-align:center;font-family:Oswald,sans-serif;font-size:20px;text-decoration:none}
 .pie{text-align:center;font-family:Oswald,sans-serif;font-size:12px;letter-spacing:4px;color:#888;padding:20px}
 </style></head>
 <body>
@@ -94,9 +95,10 @@ function mostrar(d) {
   const bs = d.banners || [];
   if (bs[0]) r.append(banner(bs[0]));
 
+  const aj = d.ajustes || {};
   if (d.estado === 'sinusar') {
     r.append(el('div', { class: 'caja espera' }, el('div', { class: 'ico' }, '🎁'),
-      el('h3', {}, 'Esta tarjeta todavía no tiene un juego'), el('div', {}, 'Consultá en Express Game.')));
+      el('h3', {}, '¡Tu regalo está en camino!'), el('div', {}, aj.msg_sinusar || '')));
   } else {
     r.append(el('div', { class: 'caja juego' },
       d.cat ? el('span', { class: 'tag' }, d.cat.nombre) : null,
@@ -106,7 +108,7 @@ function mostrar(d) {
     if (d.estado === 'pendiente') {
       r.append(el('div', { class: 'caja espera' }, el('div', { class: 'ico' }, '⏳'),
         el('h3', {}, 'Tu juego se está preparando'),
-        el('div', {}, 'En unas horas vas a ver acá tus datos. Volvé a escanear la tarjeta o tocá actualizar.'),
+        el('div', {}, aj.msg_pendiente || ''),
         el('br'), el('button', { class: 'btn tq', onclick: () => location.reload() }, 'ACTUALIZAR')));
     } else if (d.codigo) {
       const bc = el('button', { class: 'cp' }, 'Copiar');
@@ -136,6 +138,12 @@ function mostrar(d) {
       const v = videoEmbed(d.cat.video);
       if (v) r.append(el('div', { class: 'caja' }, v));
     }
+  }
+  if (aj.whatsapp) {
+    const tel = aj.whatsapp.replace(/\D/g, '');
+    const txt = (aj.wa_texto || '').replace('{num}', String(d.num).padStart(4, '0'));
+    r.append(el('a', { class: 'wa', href: `https://wa.me/${tel}?text=${encodeURIComponent(txt)}`, target: '_blank', rel: 'noopener' },
+      '💬 ¿Dudas? Escribinos por WhatsApp'));
   }
   for (const b of bs.slice(1)) r.append(banner(b));
 }
