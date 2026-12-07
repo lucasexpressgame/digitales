@@ -63,6 +63,8 @@ tbody tr{cursor:pointer}tbody tr:hover{background:#f6f6f4}
 .card.per .datos .cl b{color:#E51B2A}
 .card.per .datos .ay{font-size:8.5px;color:#555;line-height:1.3}
 .card.per .qr{width:33mm;height:33mm;flex:none}
+.a4.sobre{display:block;position:relative}
+.a4.sobre svg{display:block;width:210mm;height:297mm}
 .card .slog{position:relative;font-family:Oswald,sans-serif;font-size:9px;margin-top:2mm;opacity:.8}
 @media print{
   body{background:#fff}
@@ -118,6 +120,14 @@ tbody tr{cursor:pointer}tbody tr:hover{background:#f6f6f4}
           <button class="btn" id="crear">CREAR E IMPRIMIR</button>
         </div>
         <p style="color:#777;margin-bottom:0">Salen 4 por hoja A4. Imprimí en color y sin márgenes ("Gráficos de fondo" activado).</p>
+      </div>
+      <div class="caja">
+        <h3 style="margin-top:0">Sobres de regalo</h3>
+        <div class="acc" style="align-items:end">
+          <div style="width:160px"><label>Cantidad</label><input id="csob" type="number" min="1" max="50" value="2"></div>
+          <button class="btn" id="sobres">IMPRIMIR SOBRES</button>
+        </div>
+        <p style="color:#777;margin-bottom:0">Sale 1 sobre por hoja. Recortás por el borde, doblás hacia atrás por las líneas punteadas y pegás las solapas.</p>
       </div>
       <div class="caja">
         <h3 style="margin-top:0">Volver a imprimir</h3>
@@ -228,6 +238,7 @@ function abrir(t) {
     <div class="full linkbox">Clave: <b class="orb">${esc(t.clave)}</b> · Link: ${esc(link)}
       <div class="acc" style="margin-top:8px"><button class="btn os" id="e-cp" style="font-size:15px;padding:8px 14px">Copiar link y clave</button>
       <button class="btn az" id="e-imp" style="font-size:15px;padding:8px 14px">🖨️ Imprimir tarjeta personalizada</button>
+      <button class="btn az" id="e-sob" style="font-size:15px;padding:8px 14px">✉️ Imprimir sobre</button>
       <button class="btn gr" id="e-lib" style="font-size:15px;padding:8px 14px">Vaciar tarjeta</button></div></div>
   </div>`;
   ed.scrollIntoView({ behavior: 'smooth' });
@@ -244,6 +255,12 @@ function abrir(t) {
   if (t.conportada) api('a/tarjeta?num=' + t.num).then((f) => { if (portada === null) verFoto(f.portada); });
   $('#e-file').onchange = async (e) => { if (e.target.files[0]) { portada = await achicar(e.target.files[0], 900); verFoto(portada); $('#e-msg').textContent = 'Foto lista, tocá GUARDAR'; } };
   $('#e-sinfoto').onclick = () => { portada = ''; verFoto(''); $('#e-msg').textContent = 'Tocá GUARDAR para quitarla'; };
+  $('#e-sob').onclick = () => {
+    const d = { juego: $('#e-juego').value.trim(), cliente: $('#e-cliente').value.trim(), cat: $('#e-cat').value };
+    $('.tabs .btn[data-v=imp]').click();
+    armarSobres([d]);
+    setTimeout(() => window.print(), 600);
+  };
   $('#e-imp').onclick = async () => {
     const f = await api('a/tarjeta?num=' + t.num);
     if (portada !== null) f.portada = portada;
@@ -317,6 +334,73 @@ function armarHojas(tarjetas, per = false) {
   }
   $('#print').classList.toggle('oculto', !tarjetas.length);
 }
+// ---- sobre (plantilla para recortar y doblar) ----
+function arbol(x, y, k = 1) {
+  return `<g transform="translate(${x} ${y}) scale(${k})"><polygon points="0,-12 -7,0 7,0" fill="#50BBB4"/><polygon points="0,-17 -5,-7 5,-7" fill="#50BBB4"/>
+    <rect x="-1.3" y="0" width="2.6" height="3" fill="#8a5a2b"/><circle cx="0" cy="-18" r="1.6" fill="#F6A023"/>
+    <circle cx="-3" cy="-4" r=".9" fill="#E51B2A"/><circle cx="2.5" cy="-9" r=".9" fill="#F6A023"/><circle cx="3" cy="-2" r=".9" fill="#4897D3"/></g>`;
+}
+function regalo(x, y, c, k = 1) {
+  return `<g transform="translate(${x} ${y}) scale(${k})"><rect x="-6" y="-8" width="12" height="9" rx="1" fill="${c}"/><rect x="-7" y="-10" width="14" height="3" rx="1" fill="${c}"/>
+    <rect x="-1" y="-10" width="2" height="11" fill="#fff"/><path d="M0,-10 C-4,-15 -7,-11 0,-10 C7,-11 4,-15 0,-10" fill="none" stroke="#fff" stroke-width="1"/></g>`;
+}
+function copos(x0, y0, w, h, n) {
+  let out = '', seed = 7;
+  const rnd = () => (seed = (seed * 9301 + 49297) % 233280) / 233280;
+  for (let i = 0; i < n; i++) out += `<circle cx="${(x0 + rnd() * w).toFixed(1)}" cy="${(y0 + rnd() * h).toFixed(1)}" r="${(0.4 + rnd() * 0.9).toFixed(2)}" fill="#fff" opacity="${(0.35 + rnd() * 0.5).toFixed(2)}"/>`;
+  return out;
+}
+function sobreHtml(t) {
+  const juego = t && t.juego ? esc(t.juego) + (nombreCat(t.cat) ? ' · ' + esc(nombreCat(t.cat)) : '') : '';
+  const para = t && t.cliente ? esc(t.cliente) : '';
+  const N = '#1A1837';
+  return `<div class="a4 sobre"><svg viewBox="0 0 210 297" xmlns="http://www.w3.org/2000/svg">
+  <defs><radialGradient id="gs" cx="50%" cy="40%" r="70%"><stop offset="0" stop-color="#2c2960"/><stop offset="1" stop-color="${N}"/></radialGradient></defs>
+  <!-- solapas -->
+  <path d="M49,60 L57,30 Q105,10 153,30 L161,60 Z" fill="#E51B2A"/>
+  <path d="M161,64 L180,74 L180,202 L161,212 Z" fill="${N}"/>
+  <path d="M49,64 L30,74 L30,202 L49,212 Z" fill="${N}"/>
+  <path d="M49,216 L55,268 Q105,280 155,268 L161,216 Z" fill="${N}"/>
+  ${copos(30, 64, 19, 148, 14)}${copos(161, 64, 19, 148, 14)}${copos(52, 218, 106, 55, 22)}
+  <!-- sello de la solapa (queda atrás, por eso va dado vuelta) -->
+  <g transform="rotate(180 105 40)">
+    <circle cx="105" cy="40" r="9" fill="#F6A023"/>${regalo(105, 44, N, .8)}
+    <text x="105" y="56" text-anchor="middle" font-family="Oswald,sans-serif" font-size="4.2" fill="#fff" letter-spacing=".4">¡NO ABRIR HASTA NAVIDAD!</text>
+  </g>
+  <!-- frente -->
+  <rect x="49" y="60" width="112" height="156" fill="url(#gs)"/>
+  ${copos(49, 60, 112, 156, 60)}
+  <text x="56" y="76" font-size="9" fill="#50BBB4" opacity=".5">△</text><text x="148" y="100" font-size="9" fill="#E51B2A" opacity=".5">○</text>
+  <text x="53" y="150" font-size="9" fill="#4897D3" opacity=".5">✕</text><text x="150" y="160" font-size="9" fill="#ff5fb0" opacity=".5">□</text>
+  <image href="logo.png" x="75" y="68" width="60" height="17.6"/>
+  <text x="105" y="104" text-anchor="middle" font-family="Orbitron,sans-serif" font-weight="900" font-size="11" fill="#fff">¡TU REGALO</text>
+  <text x="105" y="117" text-anchor="middle" font-family="Orbitron,sans-serif" font-weight="900" font-size="11" fill="#F6A023">DIGITAL!</text>
+  ${arbol(62, 140, 1.15)}${regalo(78, 140, '#E51B2A')}${regalo(92, 140, '#4897D3', .8)}${regalo(120, 140, '#F6A023', .9)}${regalo(133, 140, '#50BBB4', .75)}${arbol(148, 140, 1.15)}
+  <rect x="49" y="140" width="112" height="1.2" fill="#ffffff55"/>
+  <rect x="58" y="150" width="94" height="44" rx="4" fill="#fff"/>
+  <text x="63" y="159" font-family="Oswald,sans-serif" font-size="4" fill="#777" letter-spacing=".5">PARA:</text>
+  <text x="76" y="159.5" font-family="Montserrat,sans-serif" font-weight="700" font-size="6" fill="${N}">${para}</text>
+  <line x1="63" y1="171" x2="147" y2="171" stroke="#ddd" stroke-width=".4"/>
+  <text x="63" y="179" font-family="Oswald,sans-serif" font-size="4" fill="#777" letter-spacing=".5">JUEGO:</text>
+  <text x="105" y="189" text-anchor="middle" font-family="Orbitron,sans-serif" font-weight="900" font-size="${juego.length > 26 ? 4.6 : 6}" fill="${N}">${juego}</text>
+  <text x="105" y="206" text-anchor="middle" font-family="Oswald,sans-serif" font-size="4" fill="#fff" letter-spacing="1.6" xml:space="preserve">DIVERSIÓN  ILIMITADA</text>
+  <!-- líneas de doblez -->
+  <g stroke="#bbb" stroke-width=".3" stroke-dasharray="1.5 1.2" fill="none">
+    <line x1="49" y1="60" x2="161" y2="60"/><line x1="49" y1="216" x2="161" y2="216"/>
+    <line x1="49" y1="64" x2="49" y2="212"/><line x1="161" y1="64" x2="161" y2="212"/></g>
+  <text x="105" y="288" text-anchor="middle" font-family="Montserrat,sans-serif" font-size="3" fill="#999">Recortá por el borde · Doblá hacia atrás por las punteadas · Pegá la solapa de abajo sobre las de los costados</text>
+  </svg></div>`;
+}
+function armarSobres(lista) {
+  $('#hojas').innerHTML = lista.map(sobreHtml).join('');
+  $('#print').classList.remove('oculto');
+}
+$('#sobres').onclick = () => {
+  const n = Math.min(Math.max(Number($('#csob').value) || 1, 1), 50);
+  armarSobres(Array.from({ length: n }, () => null));
+  setTimeout(() => window.print(), 600);
+};
+
 async function verHojas(desde, hasta) {
   armarHojas(await api(`a/imprimir?desde=${desde}&hasta=${hasta}`));
 }
