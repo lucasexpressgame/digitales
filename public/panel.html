@@ -143,6 +143,7 @@ const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const pad = (n) => String(n).padStart(4, '0');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 let CATS = [];
+const sitio = () => (location.host + location.pathname.replace(/panel(\.html)?\/?$/, '')).replace(/\/$/, '');
 const linkCliente = (tok) => location.origin + location.pathname.replace(/panel(\.html)?\/?$/, '') + '?t=' + tok;
 let filtro = '';
 
@@ -254,7 +255,7 @@ function armarHojas(tarjetas) {
       <img class="clogo" src="logo.png" alt="">
       <div class="ctit">¡TU REGALO<br><span>DIGITAL!</span></div>
       <div class="qr">${qrSvg(linkCliente(t.token))}</div>
-      <div class="csub">Escaneá el código con la cámara del celu<br>o entrá a ${esc(location.host)}</div>
+      <div class="csub">Escaneá el código con la cámara del celu<br>o entrá a <b>${esc(sitio())}</b> con tu N° y clave</div>
       <div class="cfoot"><div><small>TARJETA N°</small><b>${pad(t.num)}</b></div><div><small>CLAVE</small><b>${esc(t.clave)}</b></div></div>
       <div class="slog">D I V E R S I Ó N &nbsp; I L I M I T A D A</div></div>`).join('');
     h.append(hoja);
