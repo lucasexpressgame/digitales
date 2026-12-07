@@ -11,6 +11,7 @@ const ESQUEMA = [
     mail TEXT DEFAULT '',
     pass TEXT DEFAULT '',
     nota TEXT DEFAULT '',
+    portada TEXT DEFAULT '',
     intentos INTEGER DEFAULT 0,
     bloqueo INTEGER DEFAULT 0,
     creada INTEGER,
@@ -71,6 +72,10 @@ let listo = false;
 async function iniciar(env) {
   if (listo) return;
   await env.DB.batch(ESQUEMA.map((s) => env.DB.prepare(s)));
+  // columnas agregadas después de crear la base
+  for (const s of ["ALTER TABLE tarjetas ADD COLUMN portada TEXT DEFAULT ''"]) {
+    try { await env.DB.prepare(s).run(); } catch (e) { /* ya existe */ }
+  }
   const { n } = await env.DB.prepare('SELECT COUNT(*) AS n FROM categorias').first();
   if (!n) {
     await env.DB.batch(
@@ -162,7 +167,7 @@ async function ver(req, env) {
   const extra = { num: fila.num, ajustes: aj };
   if (!fila.juego) return json({ estado: 'sinusar', token: fila.token, banners, ...extra });
   const cat = await env.DB.prepare('SELECT nombre, pasos, video, tipo FROM categorias WHERE id = ?').bind(fila.cat).first();
-  const base = { token: fila.token, juego: fila.juego, cliente: fila.cliente, cat, banners, ...extra };
+  const base = { token: fila.token, juego: fila.juego, cliente: fila.cliente, portada: fila.portada || '', cat, banners, ...extra };
   if (!fila.cargada) return json({ estado: 'pendiente', ...base });
   if (cat && cat.tipo === 'codigo') return json({ estado: 'lista', ...base, codigo: fila.pass, nota: fila.nota });
   return json({ estado: 'lista', ...base, mail: fila.mail, pass: fila.pass, nota: fila.nota });
@@ -191,7 +196,7 @@ async function admin(req, env, ruta) {
   if (ruta === 'tarjetas') {
     const q = (url.searchParams.get('q') || '').trim();
     const filtro = url.searchParams.get('f') || '';
-    let sql = 'SELECT num, token, clave, cat, juego, cliente, mail, pass, nota, vendida, cargada, visto FROM tarjetas';
+    let sql = "SELECT num, token, clave, cat, juego, cliente, mail, pass, nota, vendida, cargada, visto, portada != '' AS conportada FROM tarjetas";
     const w = [], args = [];
     if (q) {
       if (/^\d+$/.test(q)) { w.push('num = ?'); args.push(Number(q)); }
@@ -205,6 +210,10 @@ async function admin(req, env, ruta) {
     return json((await db.prepare(sql).bind(...args).all()).results);
   }
 
+  if (ruta === 'tarjeta') {
+    return json(await db.prepare('SELECT * FROM tarjetas WHERE num = ?').bind(Number(url.searchParams.get('num'))).first());
+  }
+
   if (ruta === 'guardar') {
     const num = Number(body.num);
     const f = await db.prepare('SELECT * FROM tarjetas WHERE num = ?').bind(num).first();
@@ -215,9 +224,9 @@ async function admin(req, env, ruta) {
     const cat = await db.prepare('SELECT tipo FROM categorias WHERE id = ?').bind(v('cat')).first();
     const completa = juego && pass && (mail || (cat && cat.tipo === 'codigo'));
     await db.prepare(
-      'UPDATE tarjetas SET cat = ?, juego = ?, cliente = ?, mail = ?, pass = ?, nota = ?, vendida = ?, cargada = ? WHERE num = ?'
+      'UPDATE tarjetas SET cat = ?, juego = ?, cliente = ?, mail = ?, pass = ?, nota = ?, portada = ?, vendida = ?, cargada = ? WHERE num = ?'
     ).bind(
-      v('cat'), juego, v('cliente'), mail, pass, v('nota'),
+      v('cat'), juego, v('cliente'), mail, pass, v('nota'), String(body.portada ?? f.portada ?? ''),
       juego ? (f.vendida || ahora) : null,
       completa ? (f.cargada || ahora) : null,
       num
@@ -227,7 +236,7 @@ async function admin(req, env, ruta) {
 
   if (ruta === 'liberar') {
     await db.prepare(
-      "UPDATE tarjetas SET cat='', juego='', cliente='', mail='', pass='', nota='', vendida=NULL, cargada=NULL, visto=NULL WHERE num = ?"
+      "UPDATE tarjetas SET cat='', juego='', cliente='', mail='', pass='', nota='', portada='', vendida=NULL, cargada=NULL, visto=NULL WHERE num = ?"
     ).bind(Number(body.num)).run();
     return json({ ok: true });
   }
@@ -247,7 +256,7 @@ async function admin(req, env, ruta) {
 
   if (ruta === 'imprimir') {
     const desde = Number(url.searchParams.get('desde')), hasta = Number(url.searchParams.get('hasta'));
-    return json((await db.prepare('SELECT num, token, clave FROM tarjetas WHERE num BETWEEN ? AND ? ORDER BY num')
+    return json((await db.prepare('SELECT num, token, clave, juego, cat, cliente, portada FROM tarjetas WHERE num BETWEEN ? AND ? ORDER BY num')
       .bind(desde, hasta).all()).results);
   }
 

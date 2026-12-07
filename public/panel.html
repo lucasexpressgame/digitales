@@ -44,6 +44,13 @@ tbody tr{cursor:pointer}tbody tr:hover{background:#f6f6f4}
 .card .cfoot small{display:block;font-family:Oswald,sans-serif;font-size:10px;color:#777;letter-spacing:1px}
 .card .cfoot b{font-family:Orbitron,sans-serif;font-size:19px;letter-spacing:2px}
 .card .cfoot div:last-child{text-align:right}.card .cfoot div:last-child b{color:#E51B2A}
+.card .cjuego{position:relative;width:100%;margin-top:3mm;border-bottom:2px dashed #ffffffaa;padding:0 2px 7mm;font-family:Oswald,sans-serif;font-size:10px;letter-spacing:1px;opacity:.9}
+.card.per .fila{position:relative;display:flex;gap:4mm;align-items:center;margin-top:3mm}
+.card.per .port{width:40mm;height:53mm;object-fit:cover;border-radius:8px;box-shadow:0 0 0 2px #F6A023}
+.card.per .qr{width:42mm;height:42mm}
+.card.per .pjuego{position:relative;font-family:Orbitron,sans-serif;font-weight:900;font-size:20px;text-align:center;margin-top:3mm;line-height:1.15}
+.card.per .pcat{position:relative;display:inline-block;background:#4897D3;border-radius:6px;padding:1px 8px;font-size:11px;font-weight:700;margin-top:2mm}
+.card.per .ppara{position:relative;font-family:Oswald,sans-serif;font-size:16px;margin-top:2mm;color:#F6A023}
 .card .slog{position:relative;font-family:Oswald,sans-serif;font-size:9px;margin-top:2mm;opacity:.8}
 @media print{
   body{background:#fff}
@@ -201,10 +208,14 @@ function abrir(t) {
     <div id="e-mailbox"><label>Mail de la cuenta</label><input id="e-mail" value="${esc(t.mail)}" autocomplete="off"></div>
     <div><label id="e-passlbl">Contraseña de la cuenta</label><input id="e-pass" value="${esc(t.pass)}" autocomplete="off"></div>
     <div><label>Nota para el cliente (opcional)</label><input id="e-nota" value="${esc(t.nota)}"></div>
+    <div><label>Foto del juego (opcional, sale en la tarjeta y en la página)</label><input id="e-file" type="file" accept="image/*">
+      <img id="e-prev" style="max-width:120px;margin-top:6px;border-radius:8px;display:none">
+      <button class="btn gr oculto" id="e-sinfoto" style="font-size:14px;padding:6px 12px;margin-top:6px">Quitar foto</button></div>
     <div class="full acc"><button class="btn tq" id="e-ok" style="flex:1">GUARDAR</button><button class="btn gr" id="e-x">Cerrar</button></div>
     <div class="full msg" id="e-msg"></div>
     <div class="full linkbox">Clave: <b class="orb">${esc(t.clave)}</b> · Link: ${esc(link)}
       <div class="acc" style="margin-top:8px"><button class="btn os" id="e-cp" style="font-size:15px;padding:8px 14px">Copiar link y clave</button>
+      <button class="btn az" id="e-imp" style="font-size:15px;padding:8px 14px">🖨️ Imprimir tarjeta personalizada</button>
       <button class="btn gr" id="e-lib" style="font-size:15px;padding:8px 14px">Vaciar tarjeta</button></div></div>
   </div>`;
   ed.scrollIntoView({ behavior: 'smooth' });
@@ -216,6 +227,19 @@ function abrir(t) {
     $('#e-juego').placeholder = cod ? 'Ej: Tarjeta PSN 20 USD' : '';
   };
   $('#e-cat').onchange = ajustar; ajustar();
+  let portada = null; // null = sin cambios
+  const verFoto = (src) => { $('#e-prev').src = src || ''; $('#e-prev').style.display = src ? 'block' : 'none'; $('#e-sinfoto').classList.toggle('oculto', !src); };
+  if (t.conportada) api('a/tarjeta?num=' + t.num).then((f) => { if (portada === null) verFoto(f.portada); });
+  $('#e-file').onchange = async (e) => { if (e.target.files[0]) { portada = await achicar(e.target.files[0], 600); verFoto(portada); $('#e-msg').textContent = 'Foto lista, tocá GUARDAR'; } };
+  $('#e-sinfoto').onclick = () => { portada = ''; verFoto(''); $('#e-msg').textContent = 'Tocá GUARDAR para quitarla'; };
+  $('#e-imp').onclick = async () => {
+    const f = await api('a/tarjeta?num=' + t.num);
+    if (portada !== null) f.portada = portada;
+    for (const k of ['cat', 'juego', 'cliente']) f[k] = $('#e-' + k).value.trim();
+    $('.tabs .btn[data-v=imp]').click();
+    armarHojas([f], true);
+    setTimeout(() => window.print(), 600);
+  };
   $('#e-x').onclick = () => ed.classList.add('oculto');
   $('#e-cp').onclick = () => navigator.clipboard.writeText(`Tu juego: ${link}\nClave: ${t.clave}`).then(() => $('#e-msg').textContent = 'Copiado');
   $('#e-lib').onclick = async () => {
@@ -227,6 +251,7 @@ function abrir(t) {
     for (const k of ['cat', 'juego', 'cliente', 'mail', 'pass', 'nota']) d[k] = $('#e-' + k).value.trim();
     if (!d.juego) { $('#e-msg').textContent = 'Poné el nombre del juego o del código'; return; }
     if (tipo() === 'codigo') d.mail = '';
+    if (portada !== null) d.portada = portada;
     await api('a/guardar', d);
     $('#e-msg').textContent = '✔ Guardado';
     $('#q').value = String(t.num); cargarLista();
@@ -247,17 +272,30 @@ function qrSvg(texto) {
   const q = qrcode(0, 'M'); q.addData(texto); q.make();
   return q.createSvgTag({ cellSize: 4, margin: 1, scalable: true });
 }
-function armarHojas(tarjetas) {
-  const h = $('#hojas'); h.innerHTML = '';
-  for (let i = 0; i < tarjetas.length; i += 4) {
-    const hoja = document.createElement('div'); hoja.className = 'a4';
-    hoja.innerHTML = tarjetas.slice(i, i + 4).map((t) => `<div class="card">${SIMB}
+function tarjetaHtml(t, per) {
+  const pie = `<div class="cfoot"><div><small>TARJETA N°</small><b>${pad(t.num)}</b></div><div><small>CLAVE</small><b>${esc(t.clave)}</b></div></div>
+      <div class="slog">D I V E R S I Ó N &nbsp; I L I M I T A D A</div></div>`;
+  if (per) return `<div class="card per">${SIMB}
+      <img class="clogo" src="logo.png" alt="" style="width:40mm">
+      <div class="fila">${t.portada ? `<img class="port" src="${esc(t.portada)}" alt="">` : ''}<div class="qr">${qrSvg(linkCliente(t.token))}</div></div>
+      <div class="pjuego">${esc(t.juego)}</div>
+      ${nombreCat(t.cat) ? `<div class="pcat">${esc(nombreCat(t.cat))}</div>` : ''}
+      ${t.cliente ? `<div class="ppara">🎁 Para: ${esc(t.cliente)}</div>` : ''}
+      <div class="csub">Escaneá el código o entrá a <b>${esc(sitio())}</b> con tu N° y clave</div>
+      ${pie}`;
+  return `<div class="card">${SIMB}
       <img class="clogo" src="logo.png" alt="">
       <div class="ctit">¡TU REGALO<br><span>DIGITAL!</span></div>
       <div class="qr">${qrSvg(linkCliente(t.token))}</div>
       <div class="csub">Escaneá el código con la cámara del celu<br>o entrá a <b>${esc(sitio())}</b> con tu N° y clave</div>
-      <div class="cfoot"><div><small>TARJETA N°</small><b>${pad(t.num)}</b></div><div><small>CLAVE</small><b>${esc(t.clave)}</b></div></div>
-      <div class="slog">D I V E R S I Ó N &nbsp; I L I M I T A D A</div></div>`).join('');
+      <div class="cjuego">TU JUEGO:</div>
+      ${pie}`;
+}
+function armarHojas(tarjetas, per = false) {
+  const h = $('#hojas'); h.innerHTML = '';
+  for (let i = 0; i < tarjetas.length; i += 4) {
+    const hoja = document.createElement('div'); hoja.className = 'a4';
+    hoja.innerHTML = tarjetas.slice(i, i + 4).map((t) => tarjetaHtml(t, per)).join('');
     h.append(hoja);
   }
   $('#print').classList.toggle('oculto', !tarjetas.length);
@@ -338,11 +376,11 @@ $('#a-ok').onclick = async () => {
 };
 
 // ---- imagen de banner: se achica y se guarda ----
-function achicar(file) {
+function achicar(file, max = 1000) {
   return new Promise((ok, mal) => {
     const img = new Image();
     img.onload = () => {
-      const w = Math.min(1000, img.width), h = Math.round(img.height * w / img.width);
+      const w = Math.min(max, img.width), h = Math.round(img.height * w / img.width);
       const c = document.createElement('canvas'); c.width = w; c.height = h;
       c.getContext('2d').drawImage(img, 0, 0, w, h);
       ok(c.toDataURL('image/jpeg', 0.82));
