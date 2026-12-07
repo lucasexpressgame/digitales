@@ -45,12 +45,24 @@ tbody tr{cursor:pointer}tbody tr:hover{background:#f6f6f4}
 .card .cfoot b{font-family:Orbitron,sans-serif;font-size:19px;letter-spacing:2px}
 .card .cfoot div:last-child{text-align:right}.card .cfoot div:last-child b{color:#E51B2A}
 .card .cjuego{position:relative;width:100%;margin-top:3mm;background:#fff;color:#1A1837;border-radius:10px;padding:2mm 3mm 0;height:13mm;font-family:Oswald,sans-serif;font-size:10px;letter-spacing:1px;color:#777}
-.card.per .fila{position:relative;display:flex;gap:4mm;align-items:center;margin-top:3mm}
-.card.per .port{width:40mm;height:53mm;object-fit:cover;border-radius:8px;box-shadow:0 0 0 2px #F6A023}
-.card.per .qr{width:42mm;height:42mm}
-.card.per .pjuego{position:relative;font-family:Orbitron,sans-serif;font-weight:900;font-size:20px;text-align:center;margin-top:3mm;line-height:1.15}
-.card.per .pcat{position:relative;display:inline-block;background:#4897D3;border-radius:6px;padding:1px 8px;font-size:11px;font-weight:700;margin-top:2mm}
-.card.per .ppara{position:relative;font-family:Oswald,sans-serif;font-size:16px;margin-top:2mm;color:#F6A023}
+.card.per{padding:0;justify-content:flex-end}
+.card.per .bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.card.per .velo{position:absolute;inset:0;background:linear-gradient(180deg,rgba(26,24,55,.75) 0%,rgba(26,24,55,0) 22%,rgba(26,24,55,0) 38%,rgba(26,24,55,.82) 60%,#1A1837 82%)}
+.card.per .arriba{position:absolute;top:6mm;left:0;right:0;display:flex;flex-direction:column;align-items:center;gap:2mm}
+.card.per .arriba img{width:38mm;filter:drop-shadow(0 2px 6px #000a)}
+.card.per .cinta{font-family:Orbitron,sans-serif;font-weight:900;font-size:11px;letter-spacing:1px;background:#F6A023;color:#1A1837;border-radius:20px;padding:3px 12px;box-shadow:0 0 12px #f6a02399}
+.card.per .abajo{position:relative;width:100%;padding:0 7mm 5mm;display:flex;flex-direction:column;align-items:center}
+.card.per .pjuego{font-family:Orbitron,sans-serif;font-weight:900;font-size:25px;line-height:1.05;text-align:center;text-transform:uppercase;text-shadow:0 0 14px #E51B2Acc,0 2px 4px #000}
+.card.per .pinfo{display:flex;gap:6px;align-items:center;margin:2.5mm 0 3.5mm;font-family:Oswald,sans-serif;font-size:15px}
+.card.per .pcat{background:#4897D3;border-radius:6px;padding:1px 9px;font-weight:700;font-size:13px}
+.card.per .ppara{color:#F6A023}
+.card.per .fila{width:100%;display:flex;gap:4mm;align-items:stretch}
+.card.per .datos{flex:1;display:flex;flex-direction:column;justify-content:space-between;background:#fff;color:#1A1837;border-radius:10px;padding:2.5mm 3.5mm}
+.card.per .datos small{display:block;font-family:Oswald,sans-serif;font-size:10px;color:#777;letter-spacing:1px}
+.card.per .datos b{font-family:Orbitron,sans-serif;font-size:18px;letter-spacing:2px}
+.card.per .datos .cl b{color:#E51B2A}
+.card.per .datos .ay{font-size:8.5px;color:#555;line-height:1.3}
+.card.per .qr{width:33mm;height:33mm;flex:none}
 .card .slog{position:relative;font-family:Oswald,sans-serif;font-size:9px;margin-top:2mm;opacity:.8}
 @media print{
   body{background:#fff}
@@ -230,7 +242,7 @@ function abrir(t) {
   let portada = null; // null = sin cambios
   const verFoto = (src) => { $('#e-prev').src = src || ''; $('#e-prev').style.display = src ? 'block' : 'none'; $('#e-sinfoto').classList.toggle('oculto', !src); };
   if (t.conportada) api('a/tarjeta?num=' + t.num).then((f) => { if (portada === null) verFoto(f.portada); });
-  $('#e-file').onchange = async (e) => { if (e.target.files[0]) { portada = await achicar(e.target.files[0], 600); verFoto(portada); $('#e-msg').textContent = 'Foto lista, tocá GUARDAR'; } };
+  $('#e-file').onchange = async (e) => { if (e.target.files[0]) { portada = await achicar(e.target.files[0], 900); verFoto(portada); $('#e-msg').textContent = 'Foto lista, tocá GUARDAR'; } };
   $('#e-sinfoto').onclick = () => { portada = ''; verFoto(''); $('#e-msg').textContent = 'Tocá GUARDAR para quitarla'; };
   $('#e-imp').onclick = async () => {
     const f = await api('a/tarjeta?num=' + t.num);
@@ -275,14 +287,19 @@ function qrSvg(texto) {
 function tarjetaHtml(t, per) {
   const pie = `<div class="cfoot"><div><small>TARJETA N°</small><b>${pad(t.num)}</b></div><div><small>CLAVE</small><b>${esc(t.clave)}</b></div></div>
       <div class="slog">D I V E R S I Ó N &nbsp; I L I M I T A D A</div></div>`;
-  if (per) return `<div class="card per">${SIMB}
-      <img class="clogo" src="logo.png" alt="" style="width:40mm">
-      <div class="fila">${t.portada ? `<img class="port" src="${esc(t.portada)}" alt="">` : ''}<div class="qr">${qrSvg(linkCliente(t.token))}</div></div>
-      <div class="pjuego">${esc(t.juego)}</div>
-      ${nombreCat(t.cat) ? `<div class="pcat">${esc(nombreCat(t.cat))}</div>` : ''}
-      ${t.cliente ? `<div class="ppara">🎁 Para: ${esc(t.cliente)}</div>` : ''}
-      <div class="csub">Escaneá el código o entrá a <b>${esc(sitio())}</b> con tu N° y clave</div>
-      ${pie}`;
+  if (per) return `<div class="card per">
+      ${t.portada ? `<img class="bg" src="${esc(t.portada)}" alt=""><div class="velo"></div>` : SIMB}
+      <div class="arriba"><img src="logo.png" alt="">${t.portada ? '<div class="cinta">¡TU REGALO DIGITAL!</div>'
+        : '<div class="ctit" style="margin-top:8mm;font-size:30px">¡TU REGALO<br><span>DIGITAL!</span></div>'}</div>
+      <div class="abajo">
+        <div class="pjuego">${esc(t.juego)}</div>
+        <div class="pinfo">${nombreCat(t.cat) ? `<span class="pcat">${esc(nombreCat(t.cat))}</span>` : ''}${t.cliente ? `<span class="ppara">🎁 Para: ${esc(t.cliente)}</span>` : ''}</div>
+        <div class="fila">
+          <div class="datos"><div><small>TARJETA N°</small><b>${pad(t.num)}</b></div><div class="cl"><small>CLAVE</small><b>${esc(t.clave)}</b></div>
+            <div class="ay">Escaneá el QR o entrá a<br><b style="font-family:Montserrat;font-size:9px;letter-spacing:0">${esc(sitio())}</b></div></div>
+          <div class="qr">${qrSvg(linkCliente(t.token))}</div>
+        </div>
+      </div></div>`;
   return `<div class="card">${SIMB}
       <img class="clogo" src="logo.png" alt="">
       <div class="ctit">¡TU REGALO<br><span>DIGITAL!</span></div>
