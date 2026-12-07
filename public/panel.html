@@ -152,6 +152,7 @@ tbody tr{cursor:pointer}tbody tr:hover{background:#f6f6f4}
     <div id="v-aju" class="oculto"><div class="caja form">
       <div class="full"><label>WhatsApp (con código de país, ej: 5492211234567)</label><input id="a-whatsapp" inputmode="tel"></div>
       <div class="full"><label>Mensaje que se arma al tocar WhatsApp ({num} = N° de tarjeta)</label><input id="a-wa_texto"></div>
+      <div class="full"><label>Aviso que le mandás al cliente cuando cargás la cuenta ({num}, {juego}, {cliente})</label><textarea id="a-wa_aviso" rows="2"></textarea></div>
       <div class="full"><label>Mensaje si la tarjeta todavía no tiene juego</label><textarea id="a-msg_sinusar" rows="3"></textarea></div>
       <div class="full"><label>Mensaje mientras preparás la cuenta</label><textarea id="a-msg_pendiente" rows="3"></textarea></div>
       <div class="full acc"><button class="btn tq" id="a-ok">GUARDAR</button><span class="msg" id="a-msg"></span></div>
@@ -227,6 +228,7 @@ function abrir(t) {
     <div><label>Categoría</label><select id="e-cat"><option value="">Elegí…</option>${CATS.map((c) => `<option value="${esc(c.id)}" ${c.id === t.cat ? 'selected' : ''}>${esc(c.nombre)}</option>`).join('')}</select></div>
     <div><label>Juego</label><input id="e-juego" value="${esc(t.juego)}"></div>
     <div><label>Cliente</label><input id="e-cliente" value="${esc(t.cliente)}"></div>
+    <div><label>WhatsApp de quien compró (opcional)</label><input id="e-tel" inputmode="tel" placeholder="Ej: 221 123 4567" value="${esc(t.tel || '')}"></div>
     <div id="e-mailbox"><label>Mail de la cuenta</label><input id="e-mail" value="${esc(t.mail)}" autocomplete="off"></div>
     <div><label id="e-passlbl">Contraseña de la cuenta</label><input id="e-pass" value="${esc(t.pass)}" autocomplete="off"></div>
     <div><label>Nota para el cliente (opcional)</label><input id="e-nota" value="${esc(t.nota)}"></div>
@@ -237,6 +239,7 @@ function abrir(t) {
     <div class="full msg" id="e-msg"></div>
     <div class="full linkbox">Clave: <b class="orb">${esc(t.clave)}</b> · Link: ${esc(link)}
       <div class="acc" style="margin-top:8px"><button class="btn os" id="e-cp" style="font-size:15px;padding:8px 14px">Copiar link y clave</button>
+      <button class="btn" id="e-wa" style="font-size:15px;padding:8px 14px;background:#25D366;color:#fff">📲 Avisar por WhatsApp</button>
       <button class="btn az" id="e-imp" style="font-size:15px;padding:8px 14px">🖨️ Imprimir tarjeta personalizada</button>
       <button class="btn az" id="e-sob" style="font-size:15px;padding:8px 14px">✉️ Imprimir sobre</button>
       <button class="btn gr" id="e-lib" style="font-size:15px;padding:8px 14px">Vaciar tarjeta</button></div></div>
@@ -271,6 +274,14 @@ function abrir(t) {
     armarHojas([f], true);
     setTimeout(() => window.print(), 600);
   };
+  $('#e-wa').onclick = async () => {
+    let n = $('#e-tel').value.replace(/\D/g, '').replace(/^0/, '');
+    if (!n) { $('#e-msg').textContent = 'Cargá el WhatsApp de quien compró y tocá GUARDAR'; $('#e-tel').focus(); return; }
+    if (n.length === 10) n = '549' + n;
+    const a = await api('a/ajustes');
+    const txt = (a.wa_aviso || '').replace(/\{num\}/g, pad(t.num)).replace(/\{juego\}/g, $('#e-juego').value.trim()).replace(/\{cliente\}/g, $('#e-cliente').value.trim());
+    window.open('https://wa.me/' + n + '?text=' + encodeURIComponent(txt), '_blank');
+  };
   $('#e-x').onclick = () => ed.classList.add('oculto');
   $('#e-cp').onclick = () => navigator.clipboard.writeText(`Tu juego: ${link}\nClave: ${t.clave}`).then(() => $('#e-msg').textContent = 'Copiado');
   $('#e-lib').onclick = async () => {
@@ -279,7 +290,7 @@ function abrir(t) {
   };
   $('#e-ok').onclick = async () => {
     const d = { num: t.num };
-    for (const k of ['cat', 'juego', 'cliente', 'mail', 'pass', 'nota']) d[k] = $('#e-' + k).value.trim();
+    for (const k of ['cat', 'juego', 'cliente', 'tel', 'mail', 'pass', 'nota']) d[k] = $('#e-' + k).value.trim();
     if (!d.juego) { $('#e-msg').textContent = 'Poné el nombre del juego o del código'; return; }
     if (tipo() === 'codigo') d.mail = '';
     if (portada !== null) d.portada = portada;
@@ -476,7 +487,7 @@ async function cargarBans() {
 $('#nban').onclick = async () => { await api('a/banners', { titulo: 'Nuevo banner', sub: 'Mirá la tienda →', link: 'https://expressgame.com.ar' }); cargarBans(); };
 
 // ---- ajustes ----
-const AJ = ['whatsapp', 'wa_texto', 'msg_sinusar', 'msg_pendiente'];
+const AJ = ['whatsapp', 'wa_texto', 'wa_aviso', 'msg_sinusar', 'msg_pendiente'];
 async function cargarAjustes() {
   const a = await api('a/ajustes');
   for (const k of AJ) $('#a-' + k).value = a[k] || '';

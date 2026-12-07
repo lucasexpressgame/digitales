@@ -12,6 +12,7 @@ const ESQUEMA = [
     pass TEXT DEFAULT '',
     nota TEXT DEFAULT '',
     portada TEXT DEFAULT '',
+    tel TEXT DEFAULT '',
     intentos INTEGER DEFAULT 0,
     bloqueo INTEGER DEFAULT 0,
     creada INTEGER,
@@ -56,6 +57,7 @@ const AJUSTES_INICIALES = {
   msg_pendiente: '¡Estamos preparando tu juego! En breve vas a ver acá los datos de tu cuenta. Volvé a escanear la tarjeta en un rato.',
   whatsapp: '',
   wa_texto: 'Hola! Tengo la tarjeta N° {num} de Express Game.',
+  wa_aviso: '¡Hola! Ya está listo {juego} en la tarjeta N° {num} de Express Game 🎮 Ya se puede escanear el QR.',
 };
 async function leerAjustes(env) {
   const filas = (await env.DB.prepare('SELECT clave, valor FROM ajustes').all()).results;
@@ -73,7 +75,7 @@ async function iniciar(env) {
   if (listo) return;
   await env.DB.batch(ESQUEMA.map((s) => env.DB.prepare(s)));
   // columnas agregadas después de crear la base
-  for (const s of ["ALTER TABLE tarjetas ADD COLUMN portada TEXT DEFAULT ''"]) {
+  for (const s of ["ALTER TABLE tarjetas ADD COLUMN portada TEXT DEFAULT ''", "ALTER TABLE tarjetas ADD COLUMN tel TEXT DEFAULT ''"]) {
     try { await env.DB.prepare(s).run(); } catch (e) { /* ya existe */ }
   }
   const { n } = await env.DB.prepare('SELECT COUNT(*) AS n FROM categorias').first();
@@ -196,11 +198,11 @@ async function admin(req, env, ruta) {
   if (ruta === 'tarjetas') {
     const q = (url.searchParams.get('q') || '').trim();
     const filtro = url.searchParams.get('f') || '';
-    let sql = "SELECT num, token, clave, cat, juego, cliente, mail, pass, nota, vendida, cargada, visto, portada != '' AS conportada FROM tarjetas";
+    let sql = "SELECT num, token, clave, cat, juego, cliente, tel, mail, pass, nota, vendida, cargada, visto, portada != '' AS conportada FROM tarjetas";
     const w = [], args = [];
     if (q) {
       if (/^\d+$/.test(q)) { w.push('num = ?'); args.push(Number(q)); }
-      else { w.push('(juego LIKE ? OR cliente LIKE ? OR mail LIKE ?)'); args.push(`%${q}%`, `%${q}%`, `%${q}%`); }
+      else { w.push('(juego LIKE ? OR cliente LIKE ? OR mail LIKE ? OR tel LIKE ?)'); args.push(`%${q}%`, `%${q}%`, `%${q}%`, `%${q}%`); }
     }
     if (filtro === 'pendientes') w.push("juego != '' AND cargada IS NULL");
     if (filtro === 'libres') w.push("juego = ''");
@@ -224,9 +226,9 @@ async function admin(req, env, ruta) {
     const cat = await db.prepare('SELECT tipo FROM categorias WHERE id = ?').bind(v('cat')).first();
     const completa = juego && pass && (mail || (cat && cat.tipo === 'codigo'));
     await db.prepare(
-      'UPDATE tarjetas SET cat = ?, juego = ?, cliente = ?, mail = ?, pass = ?, nota = ?, portada = ?, vendida = ?, cargada = ? WHERE num = ?'
+      'UPDATE tarjetas SET cat = ?, juego = ?, cliente = ?, tel = ?, mail = ?, pass = ?, nota = ?, portada = ?, vendida = ?, cargada = ? WHERE num = ?'
     ).bind(
-      v('cat'), juego, v('cliente'), mail, pass, v('nota'), String(body.portada ?? f.portada ?? ''),
+      v('cat'), juego, v('cliente'), v('tel'), mail, pass, v('nota'), String(body.portada ?? f.portada ?? ''),
       juego ? (f.vendida || ahora) : null,
       completa ? (f.cargada || ahora) : null,
       num
@@ -236,7 +238,7 @@ async function admin(req, env, ruta) {
 
   if (ruta === 'liberar') {
     await db.prepare(
-      "UPDATE tarjetas SET cat='', juego='', cliente='', mail='', pass='', nota='', portada='', vendida=NULL, cargada=NULL, visto=NULL WHERE num = ?"
+      "UPDATE tarjetas SET cat='', juego='', cliente='', tel='', mail='', pass='', nota='', portada='', vendida=NULL, cargada=NULL, visto=NULL WHERE num = ?"
     ).bind(Number(body.num)).run();
     return json({ ok: true });
   }
