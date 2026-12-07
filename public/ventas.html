@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="es"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Ventas digitales · Express Game</title>
+<link rel="icon" href="logo.png">
+<link rel="stylesheet" href="eg.css">
+<script src="cfg.js"></script>
+<style>
+.wrap{max-width:640px;margin:0 auto;padding:0 4px 40px}
+.top .tit{font-family:Oswald,sans-serif;font-size:20px;flex:1}
+.grande{width:100%;font-size:26px;padding:22px;border-radius:16px}
+.cats{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.cats .btn{font-size:17px;padding:14px 8px;background:#eee;color:var(--n)}
+.cats .btn.on{background:var(--b);color:#fff}
+.fila{display:flex;align-items:center;gap:10px;padding:12px 4px;border-bottom:1px solid #eee}
+.fila .n{font-family:Orbitron,sans-serif;font-weight:700;min-width:58px}
+.fila .j{flex:1;min-width:0}.fila .j b{display:block}.fila .j small{color:#777}
+.est{padding:5px 10px;border-radius:20px;font-weight:700;font-size:13px;white-space:nowrap}
+.e1{background:#fde0a6}.e2{background:#cdeeec;color:#1f6f6a}
+#cam{position:relative;border-radius:14px;overflow:hidden;background:#000;aspect-ratio:1/1;max-height:60vh;margin:0 auto}
+#cam video{width:100%;height:100%;object-fit:cover;display:block}
+#cam .marco{position:absolute;inset:18%;border:4px solid var(--o);border-radius:16px;box-shadow:0 0 0 999px #0006}
+.ok{background:#cdeeec;color:#1f6f6a;border-radius:14px;padding:18px;font-weight:700;font-size:18px;text-align:center}
+.aviso{background:#fde0a6;border-radius:12px;padding:12px;font-weight:600}
+.num-big{font-family:Orbitron,sans-serif;font-size:34px;font-weight:900;text-align:center;margin:4px 0 12px}
+label{margin-top:12px}
+</style>
+</head><body>
+<div class="top"><img src="logo.png" alt="Express Game"><div class="tit">VENTAS DIGITALES</div>
+  <button class="btn gr oculto" id="salir" style="font-size:14px;padding:8px 12px">Salir</button></div>
+<div class="wrap">
+
+  <div id="login" class="caja oculto">
+    <h2>Entrar</h2>
+    <label>Clave de empleados</label><input id="lpin" type="password" inputmode="numeric" autocomplete="off">
+    <p class="err" id="lerr"></p>
+    <button class="btn grande" id="lbtn">ENTRAR</button>
+  </div>
+
+  <!-- inicio -->
+  <div id="v-inicio" class="oculto">
+    <div class="caja"><button class="btn grande" id="nueva">🛒 NUEVA VENTA</button></div>
+    <div class="caja">
+      <h3 style="margin:0 0 10px">¿Ya se envió?</h3>
+      <div style="display:flex;gap:8px"><input id="q" placeholder="N° de tarjeta, juego, nombre o teléfono" inputmode="search"><button class="btn os" id="qbtn">🔍</button></div>
+      <div id="lista" style="margin-top:8px"></div>
+    </div>
+  </div>
+
+  <!-- paso 1: qué tarjeta -->
+  <div id="v-tarjeta" class="oculto"><div class="caja">
+    <h3 style="margin-top:0">1. N° de la tarjeta que le das</h3>
+    <div style="display:flex;gap:8px"><input id="tnum" inputmode="numeric" placeholder="Ej: 12" style="font-family:Orbitron,sans-serif;font-size:26px"><button class="btn" id="tbtn">SEGUIR</button></div>
+    <p class="err" id="terr"></p>
+    <button class="btn az" id="usarcam" style="width:100%">📷 O escanear el QR con la cámara</button>
+    <div id="cam" class="oculto" style="margin-top:10px"><video id="video" playsinline muted></video><div class="marco"></div></div>
+    <p class="err" id="camerr"></p>
+    <button class="btn gr" id="cancel1" style="width:100%;margin-top:6px">Cancelar</button>
+  </div></div>
+
+  <!-- paso 2: datos -->
+  <div id="v-datos" class="oculto"><div class="caja">
+    <h3 style="margin:0">2. Datos de la venta</h3>
+    <div class="num-big" id="dnum"></div>
+    <div class="aviso oculto" id="dyaesta"></div>
+    <label>Consola</label><div class="cats" id="cats"></div>
+    <label>Juego</label><input id="djuego" placeholder="Ej: FC 27">
+    <label>Nombre del cliente</label><input id="dcliente">
+    <label>Teléfono / WhatsApp</label><input id="dtel" inputmode="tel" placeholder="Ej: 221 123 4567">
+    <p class="err" id="derr"></p>
+    <button class="btn tq grande" id="guardar">GUARDAR</button>
+    <button class="btn gr" id="cancel2" style="width:100%;margin-top:10px">Cancelar</button>
+  </div></div>
+
+  <!-- listo -->
+  <div id="v-listo" class="oculto"><div class="caja">
+    <div class="ok" id="okmsg"></div>
+    <button class="btn grande" id="otra" style="margin-top:14px">LISTO</button>
+  </div></div>
+</div>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const pad = (n) => String(n).padStart(4, '0');
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+let CATS = [], tarjeta = null, catSel = '', stream = null, buscando = false;
+
+async function api(ruta, datos) {
+  const auth = { Authorization: 'Bearer ' + (localStorage.getItem('eg_emp') || '') };
+  const r = await fetch(API + '/api/' + ruta, datos === undefined ? { headers: auth } : {
+    method: 'POST', headers: { 'Content-Type': 'application/json', ...auth }, body: JSON.stringify(datos),
+  });
+  if (r.status === 401) { ver('login'); throw new Error('login'); }
+  const d = await r.json();
+  if (!r.ok) throw new Error(d.error || 'Error');
+  return d;
+}
+function ver(v) {
+  for (const id of ['login', 'v-inicio', 'v-tarjeta', 'v-datos', 'v-listo']) $('#' + id).classList.toggle('oculto', id !== (v === 'login' ? 'login' : 'v-' + v));
+  $('#salir').classList.toggle('oculto', v === 'login');
+  if (v !== 'tarjeta') pararCam();
+  scrollTo(0, 0);
+}
+
+// ---- login ----
+async function entrar() {
+  $('#lerr').textContent = '';
+  const r = await fetch(API + '/api/elogin', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pin: $('#lpin').value }) });
+  const d = await r.json();
+  if (!r.ok) { $('#lerr').textContent = d.error; return; }
+  localStorage.setItem('eg_emp', d.sesion);
+  arrancar();
+}
+$('#lbtn').onclick = entrar;
+$('#lpin').onkeydown = (e) => { if (e.key === 'Enter') entrar(); };
+$('#salir').onclick = () => { localStorage.removeItem('eg_emp'); ver('login'); };
+
+// ---- lista ----
+async function cargarLista() {
+  const filas = await api('e/ventas?q=' + encodeURIComponent($('#q').value.trim()));
+  const nom = (id) => (CATS.find((c) => c.id === id) || {}).nombre || '';
+  $('#lista').innerHTML = filas.length ? filas.map((f) => `<div class="fila"><span class="n">${pad(f.num)}</span>
+    <span class="j"><b>${esc(f.juego)}</b><small>${esc([nom(f.cat), f.cliente, f.tel].filter(Boolean).join(' · '))}</small></span>
+    ${f.lista ? '<span class="est e2">✅ Enviado</span>' : '<span class="est e1">⏳ Falta enviar</span>'}</div>`).join('')
+    : '<p style="color:#777">No hay ventas que coincidan.</p>';
+}
+$('#qbtn').onclick = cargarLista;
+$('#q').onkeydown = (e) => { if (e.key === 'Enter') cargarLista(); };
+
+// ---- paso 1: tarjeta ----
+$('#nueva').onclick = () => { $('#tnum').value = ''; $('#terr').textContent = ''; $('#cam').classList.add('oculto'); $('#usarcam').classList.remove('oculto'); ver('tarjeta'); $('#tnum').focus(); };
+$('#usarcam').onclick = () => { $('#usarcam').classList.add('oculto'); $('#cam').classList.remove('oculto'); prenderCam(); };
+$('#cancel1').onclick = () => ver('inicio');
+$('#tbtn').onclick = () => { const n = Number($('#tnum').value); if (!n) { $('#terr').textContent = 'Escribí el número que está en la tarjeta.'; return; } elegir({ n }); };
+$('#tnum').onkeydown = (e) => { if (e.key === 'Enter') $('#tbtn').click(); };
+
+function tokenDe(texto) {
+  try {
+    const u = new URL(texto);
+    return u.searchParams.get('t') || (u.pathname.match(/\/t\/([A-Za-z0-9]+)/) || [])[1] || '';
+  } catch (e) { return ''; }
+}
+async function elegir(q) {
+  if (buscando) return;
+  buscando = true; $('#terr').textContent = '';
+  try {
+    const t = await api('e/tarjeta', q);
+    if (t.lista) { $('#terr').textContent = `La tarjeta ${pad(t.num)} ya se envió (${t.juego}). Usá otra tarjeta.`; return; }
+    tarjeta = t;
+    abrirDatos();
+  } catch (e) { $('#terr').textContent = e.message; }
+  finally { buscando = false; }
+}
+
+async function prenderCam() {
+  $('#camerr').textContent = '';
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+  } catch (e) { $('#camerr').textContent = 'No se pudo abrir la cámara. Escribí el número.'; return; }
+  const v = $('#video'); v.srcObject = stream; await v.play().catch(() => {});
+  let detector = null;
+  if ('BarcodeDetector' in window) { try { detector = new BarcodeDetector({ formats: ['qr_code'] }); } catch (e) {} }
+  if (!detector && !window.jsQR) await new Promise((ok) => { const s = document.createElement('script'); s.src = 'jsqr.js'; s.onload = ok; s.onerror = ok; document.head.appendChild(s); });
+  const cv = document.createElement('canvas'), cx = cv.getContext('2d', { willReadFrequently: true });
+  const mirar = async () => {
+    if (!stream) return;
+    if (v.readyState >= 2 && !buscando) {
+      let texto = '';
+      try {
+        if (detector) { const r = await detector.detect(v); texto = r[0] ? r[0].rawValue : ''; }
+        else if (window.jsQR) {
+          const w = 480, h = Math.round(480 * v.videoHeight / v.videoWidth) || 480;
+          cv.width = w; cv.height = h; cx.drawImage(v, 0, 0, w, h);
+          const r = jsQR(cx.getImageData(0, 0, w, h).data, w, h, { inversionAttempts: 'dontInvert' });
+          texto = r ? r.data : '';
+        }
+      } catch (e) {}
+      const tok = texto && tokenDe(texto);
+      if (tok) { navigator.vibrate && navigator.vibrate(80); await elegir({ t: tok }); }
+      else if (texto) $('#terr').textContent = 'Ese QR no es de una tarjeta de Express Game.';
+    }
+    if (stream) setTimeout(mirar, 250);
+  };
+  mirar();
+}
+function pararCam() { if (stream) { stream.getTracks().forEach((t) => t.stop()); stream = null; } }
+
+// ---- paso 2: datos ----
+function pintarCats() {
+  $('#cats').innerHTML = CATS.map((c) => `<button class="btn ${c.id === catSel ? 'on' : ''}" data-id="${esc(c.id)}">${esc(c.nombre)}</button>`).join('');
+  $('#cats').querySelectorAll('.btn').forEach((b) => b.onclick = () => { catSel = b.dataset.id; pintarCats(); });
+}
+function abrirDatos() {
+  $('#dnum').textContent = 'TARJETA ' + pad(tarjeta.num);
+  catSel = tarjeta.cat || '';
+  $('#djuego').value = tarjeta.juego || ''; $('#dcliente').value = tarjeta.cliente || ''; $('#dtel').value = tarjeta.tel || '';
+  $('#dyaesta').classList.toggle('oculto', !tarjeta.juego);
+  $('#dyaesta').textContent = tarjeta.juego ? `Esta tarjeta ya estaba anotada (${tarjeta.juego}). Si guardás, la corregís.` : '';
+  $('#derr').textContent = '';
+  pintarCats();
+  ver('datos');
+}
+$('#cancel2').onclick = () => ver('inicio');
+$('#guardar').onclick = async () => {
+  $('#derr').textContent = '';
+  const d = { n: tarjeta.num, cat: catSel, juego: $('#djuego').value.trim(), cliente: $('#dcliente').value.trim(), tel: $('#dtel').value.trim() };
+  if (!d.cat) return $('#derr').textContent = 'Elegí la consola.';
+  if (!d.juego) return $('#derr').textContent = 'Escribí el juego.';
+  if (!d.tel) return $('#derr').textContent = 'Anotá el teléfono del cliente.';
+  $('#guardar').disabled = true;
+  try {
+    await api('e/vender', d);
+    $('#okmsg').innerHTML = `✔ Anotada la tarjeta <b class="orb">${pad(tarjeta.num)}</b><br>${esc(d.juego)}<br><br>Dale la tarjeta al cliente. Lucas le carga el juego.`;
+    ver('listo');
+  } catch (e) { $('#derr').textContent = e.message; }
+  finally { $('#guardar').disabled = false; }
+};
+$('#otra').onclick = () => { ver('inicio'); cargarLista(); };
+
+async function arrancar() {
+  if (!localStorage.getItem('eg_emp')) return ver('login');
+  try { CATS = await api('e/categorias'); } catch (e) { return; }
+  ver('inicio');
+  cargarLista();
+}
+arrancar();
+</script>
+</body></html>

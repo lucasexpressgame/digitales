@@ -64,6 +64,16 @@ tbody tr{cursor:pointer}tbody tr:hover{background:#f6f6f4}
 .card.per .datos .ay{font-size:8.5px;color:#555;line-height:1.3}
 .card.per .qr{width:33mm;height:33mm;flex:none}
 .a4.sobre{display:block;position:relative}
+.a4.stk{display:grid;grid-template-columns:90mm 90mm;grid-template-rows:repeat(7,34mm);gap:4mm;padding:15.5mm 13mm;align-content:start;justify-content:start}
+.st{position:relative;border-radius:4mm;overflow:hidden;display:flex;background:radial-gradient(circle at 70% 30%,#2c2960 0,#1A1837 70%);color:#fff;outline:.3mm dashed #bbb;outline-offset:.8mm;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.st.vacio{background:none;outline:none}
+.st .tp{width:27mm;flex:none;background-size:cover;background-position:center}
+.st .tx{flex:1;min-width:0;padding:2.6mm 3mm 2.2mm;display:flex;flex-direction:column;justify-content:space-between}
+.st .pa{font-family:Oswald,sans-serif;font-size:10px;letter-spacing:1px;color:#F6A023}.st .pa b{font-family:Montserrat,sans-serif;font-size:12px;color:#fff;letter-spacing:0}
+.st .jg{font-family:Orbitron,sans-serif;font-weight:900;line-height:1.05;text-shadow:0 0 8px #e51b2a99}
+.st .ab{display:flex;justify-content:space-between;align-items:center}
+.st .cg{font-family:Oswald,sans-serif;font-size:10px;background:#E51B2A;border-radius:10px;padding:1px 7px}
+.st .ab img{height:5mm}
 .a4.sobre svg{display:block;width:210mm;height:297mm}
 .card .slog{position:relative;font-family:Oswald,sans-serif;font-size:9px;margin-top:2mm;opacity:.8}
 @media print{
@@ -130,6 +140,16 @@ tbody tr{cursor:pointer}tbody tr:hover{background:#f6f6f4}
         <p style="color:#777;margin-bottom:0">Sale 1 sobre por hoja. Recortás por el borde, doblás hacia atrás por las líneas punteadas y pegás las solapas.</p>
       </div>
       <div class="caja">
+        <h3 style="margin-top:0">Stickers para los sobres</h3>
+        <div class="acc" style="align-items:end">
+          <div style="width:120px"><label>Desde N°</label><input id="sdesde" type="number"></div>
+          <div style="width:120px"><label>Hasta N°</label><input id="shasta" type="number"></div>
+          <div style="width:170px"><label>Empezar en el lugar</label><input id="spos" type="number" min="1" max="14" value="1"></div>
+          <button class="btn" id="stks">IMPRIMIR STICKERS</button>
+        </div>
+        <p style="color:#777;margin-bottom:0">Salen 14 por hoja A4 (9 × 3,4 cm), con la tapa del juego, el juego, la consola y "Para". Se pegan en el recuadro blanco del sobre. "Empezar en el lugar" sirve para aprovechar una hoja que ya usaste (1 a 14, de izquierda a derecha y de arriba a abajo).</p>
+      </div>
+      <div class="caja">
         <h3 style="margin-top:0">Volver a imprimir</h3>
         <div class="acc" style="align-items:end">
           <div style="width:140px"><label>Desde N°</label><input id="desde" type="number"></div>
@@ -152,6 +172,8 @@ tbody tr{cursor:pointer}tbody tr:hover{background:#f6f6f4}
     <div id="v-aju" class="oculto"><div class="caja form">
       <div class="full"><label>WhatsApp (con código de país, ej: 5492211234567)</label><input id="a-whatsapp" inputmode="tel"></div>
       <div class="full"><label>Mensaje que se arma al tocar WhatsApp ({num} = N° de tarjeta)</label><input id="a-wa_texto"></div>
+      <div class="full"><label>Clave para empleados (entran a la pantalla de Ventas: anotan ventas y ven si se envió, no ven cuentas)</label><input id="a-pin_emp" autocomplete="off" placeholder="Mínimo 6 caracteres">
+        <div style="font-size:14px;margin-top:4px">Pantalla de empleados: <a id="a-link" target="_blank"></a></div></div>
       <div class="full"><label>Aviso que le mandás al cliente cuando cargás la cuenta ({num}, {juego}, {cliente})</label><textarea id="a-wa_aviso" rows="2"></textarea></div>
       <div class="full"><label>Mensaje si la tarjeta todavía no tiene juego</label><textarea id="a-msg_sinusar" rows="3"></textarea></div>
       <div class="full"><label>Mensaje mientras preparás la cuenta</label><textarea id="a-msg_pendiente" rows="3"></textarea></div>
@@ -242,6 +264,7 @@ function abrir(t) {
       <button class="btn" id="e-wa" style="font-size:15px;padding:8px 14px;background:#25D366;color:#fff">📲 Avisar por WhatsApp</button>
       <button class="btn az" id="e-imp" style="font-size:15px;padding:8px 14px">🖨️ Imprimir tarjeta personalizada</button>
       <button class="btn az" id="e-sob" style="font-size:15px;padding:8px 14px">✉️ Imprimir sobre</button>
+      <button class="btn az" id="e-stk" style="font-size:15px;padding:8px 14px">🏷️ Imprimir sticker</button>
       <button class="btn gr" id="e-lib" style="font-size:15px;padding:8px 14px">Vaciar tarjeta</button></div></div>
   </div>`;
   ed.scrollIntoView({ behavior: 'smooth' });
@@ -264,6 +287,14 @@ function abrir(t) {
     const d = { juego: $('#e-juego').value.trim(), cliente: $('#e-cliente').value.trim(), cat: $('#e-cat').value, portada: tapa };
     $('.tabs .btn[data-v=imp]').click();
     armarSobres([d]);
+    setTimeout(() => window.print(), 600);
+  };
+  $('#e-stk').onclick = async () => {
+    let tapa = portada;
+    if (tapa === null) tapa = t.conportada ? (await api('a/tarjeta?num=' + t.num)).portada || '' : '';
+    const d = { juego: $('#e-juego').value.trim(), cliente: $('#e-cliente').value.trim(), cat: $('#e-cat').value, portada: tapa };
+    $('.tabs .btn[data-v=imp]').click();
+    armarStickers([d], Number($('#spos').value) || 1);
     setTimeout(() => window.print(), 600);
   };
   $('#e-imp').onclick = async () => {
@@ -412,6 +443,28 @@ function sobreHtml(t) {
   <text x="105" y="288" text-anchor="middle" font-family="Montserrat,sans-serif" font-size="3" fill="#999">Recortá por el borde · Doblá hacia atrás por las punteadas · Pegá la solapa de abajo sobre las de los costados</text>
   </svg></div>`;
 }
+function stickerHtml(t) {
+  if (!t) return '<div class="st vacio"></div>';
+  const j = String(t.juego || '');
+  const tam = j.length > 28 ? 12 : j.length > 18 ? 15 : j.length > 10 ? 18 : 24;
+  return `<div class="st">${t.portada ? `<div class="tp" style="background-image:url('${esc(t.portada)}')"></div>` : ''}
+    <div class="tx"><div class="pa">🎁 PARA: <b>${esc(t.cliente || '')}</b></div>
+      <div class="jg" style="font-size:${tam}px">${esc(j)}</div>
+      <div class="ab">${nombreCat(t.cat) ? `<span class="cg">${esc(nombreCat(t.cat))}</span>` : '<span></span>'}<img src="logo.png" alt=""></div></div></div>`;
+}
+function armarStickers(lista, pos = 1) {
+  const celdas = [...Array(Math.min(Math.max(pos, 1), 14) - 1).fill(null), ...lista];
+  const hojas = [];
+  for (let i = 0; i < celdas.length; i += 14) hojas.push(`<div class="a4 stk">${celdas.slice(i, i + 14).map(stickerHtml).join('')}</div>`);
+  $('#hojas').innerHTML = hojas.join('');
+  $('#print').classList.remove('oculto');
+}
+$('#stks').onclick = async () => {
+  const f = (await api(`a/imprimir?desde=${Number($('#sdesde').value)}&hasta=${Number($('#shasta').value)}`)).filter((t) => t.juego);
+  if (!f.length) { alert('No hay tarjetas vendidas en ese rango.'); return; }
+  armarStickers(f, Number($('#spos').value) || 1);
+  setTimeout(() => window.print(), 600);
+};
 function armarSobres(lista) {
   $('#hojas').innerHTML = lista.map(sobreHtml).join('');
   $('#print').classList.remove('oculto');
@@ -487,13 +540,16 @@ async function cargarBans() {
 $('#nban').onclick = async () => { await api('a/banners', { titulo: 'Nuevo banner', sub: 'Mirá la tienda →', link: 'https://expressgame.com.ar' }); cargarBans(); };
 
 // ---- ajustes ----
-const AJ = ['whatsapp', 'wa_texto', 'wa_aviso', 'msg_sinusar', 'msg_pendiente'];
+const AJ = ['whatsapp', 'wa_texto', 'wa_aviso', 'pin_emp', 'msg_sinusar', 'msg_pendiente'];
 async function cargarAjustes() {
   const a = await api('a/ajustes');
   for (const k of AJ) $('#a-' + k).value = a[k] || '';
+  const lv = location.origin + location.pathname.replace(/panel(\.html)?\/?$/, '') + 'ventas';
+  $('#a-link').href = lv; $('#a-link').textContent = lv;
 }
 $('#a-ok').onclick = async () => {
   const d = {}; for (const k of AJ) d[k] = $('#a-' + k).value;
+  if (d.pin_emp.trim() && d.pin_emp.trim().length < 6) { $('#a-msg').textContent = 'La clave de empleados tiene que tener al menos 6 caracteres'; return; }
   await api('a/ajustes', d); $('#a-msg').textContent = '✔ Guardado';
 };
 

@@ -57,6 +57,7 @@ const AJUSTES_INICIALES = {
   msg_pendiente: '¡Estamos preparando tu juego! En breve vas a ver acá los datos de tu cuenta. Volvé a escanear la tarjeta en un rato.',
   whatsapp: '',
   wa_texto: 'Hola! Tengo la tarjeta N° {num} de Express Game.',
+  pin_emp: '',
   wa_aviso: '¡Hola! Ya está listo {juego} en la tarjeta N° {num} de Express Game 🎮 Ya se puede escanear el QR.',
 };
 async function leerAjustes(env) {
@@ -130,8 +131,15 @@ async function esAdmin(req, env) {
   const m = b || (req.headers.get('Cookie') || '').match(/(?:^|;\s*)eg=([^;]+)/);
   if (!m) return false;
   const [vence, sig] = decodeURIComponent(m[1]).split('.');
-  if (!vence || Number(vence) < Date.now()) return false;
+  if (!/^\d+$/.test(vence || '') || Number(vence) < Date.now()) return false;
   return sig === (await firmar(env, vence));
+}
+// sesión de empleados: "e<vence>.<firma>", firmada aparte para que no sirva en el panel
+async function esEmpleado(req, env) {
+  if (!env.ADMIN_PASS) return false;
+  const b = (req.headers.get('Authorization') || '').match(/^Bearer\s+e(\d+)\.(\S+)$/);
+  if (!b || Number(b[1]) < Date.now()) return false;
+  return b[2] === (await firmar(env, 'emp:' + b[1]));
 }
 function iguales(a, b) {
   if (typeof a !== 'string' || typeof b !== 'string' || a.length !== b.length) return false;
@@ -165,7 +173,9 @@ async function ver(req, env) {
     'SELECT titulo, sub, img, link, color FROM banners WHERE activo = 1 ORDER BY orden, id'
   ).all()).results;
 
-  const aj = await leerAjustes(env);
+  const todo = await leerAjustes(env);
+  const aj = {};
+  for (const k of ['msg_sinusar', 'msg_pendiente', 'whatsapp', 'wa_texto']) aj[k] = todo[k];
   const extra = { num: fila.num, ajustes: aj };
   if (!fila.juego) return json({ estado: 'sinusar', token: fila.token, banners, ...extra });
   const cat = await env.DB.prepare('SELECT nombre, pasos, video, tipo FROM categorias WHERE id = ?').bind(fila.cat).first();
@@ -188,6 +198,65 @@ async function login(req, env) {
   return json({ ok: true, sesion }, 200, {
     'Set-Cookie': `eg=${valor}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${SESION_MS / 1000}`,
   });
+}
+
+async function loginEmp(req, env) {
+  const { pin } = await req.json().catch(() => ({}));
+  const aj = await leerAjustes(env);
+  const ahora = Date.now();
+  const set = (k, v) => env.DB.prepare('INSERT INTO ajustes (clave, valor) VALUES (?, ?) ON CONFLICT(clave) DO UPDATE SET valor = excluded.valor').bind(k, String(v));
+  if (Number(aj.emp_bloqueo || 0) > ahora) return json({ error: 'Demasiados intentos. Probá en 15 minutos.' }, 429);
+  if (!aj.pin_emp || !iguales(String(pin || '').trim(), aj.pin_emp)) {
+    const f = Number(aj.emp_fallos || 0) + 1;
+    await env.DB.batch(f >= 10 ? [set('emp_fallos', 0), set('emp_bloqueo', ahora + 15 * 60 * 1000)] : [set('emp_fallos', f)]);
+    await new Promise((r) => setTimeout(r, 800));
+    return json({ error: aj.pin_emp ? 'Clave incorrecta.' : 'Todavía no hay clave de empleados. Pedile a Lucas que la ponga en el panel.' }, 403);
+  }
+  await set('emp_fallos', 0).run();
+  const vence = String(ahora + SESION_MS);
+  return json({ ok: true, sesion: 'e' + vence + '.' + (await firmar(env, 'emp:' + vence)) });
+}
+
+// ---- empleados: solo registrar ventas y ver si se envió, sin ver cuentas ----
+async function empleado(req, env, ruta) {
+  const db = env.DB;
+  const url = new URL(req.url);
+  const body = req.method === 'POST' ? await req.json().catch(() => ({})) : {};
+  const buscar = () => body.t
+    ? db.prepare('SELECT * FROM tarjetas WHERE token = ?').bind(String(body.t)).first()
+    : db.prepare('SELECT * FROM tarjetas WHERE num = ?').bind(Number(body.n) || 0).first();
+
+  if (ruta === 'categorias') {
+    return json((await db.prepare("SELECT id, nombre FROM categorias ORDER BY orden, nombre").all()).results);
+  }
+  if (ruta === 'tarjeta') {
+    const f = await buscar();
+    if (!f) return json({ error: 'No encontramos esa tarjeta.' }, 404);
+    return json({ num: f.num, juego: f.juego, cat: f.cat, cliente: f.cliente, tel: f.tel, lista: !!f.cargada });
+  }
+  if (ruta === 'vender') {
+    const f = await buscar();
+    if (!f) return json({ error: 'No encontramos esa tarjeta.' }, 404);
+    if (f.cargada) return json({ error: 'Esta tarjeta ya se envió. Para cambiarla, avisale a Lucas.' }, 409);
+    const juego = String(body.juego || '').trim();
+    if (!juego) return json({ error: 'Falta el juego.' }, 400);
+    await db.prepare('UPDATE tarjetas SET cat = ?, juego = ?, cliente = ?, tel = ?, vendida = ? WHERE num = ?').bind(
+      String(body.cat || ''), juego, String(body.cliente || '').trim(), String(body.tel || '').trim(), f.vendida || Date.now(), f.num
+    ).run();
+    return json({ ok: true, num: f.num });
+  }
+  if (ruta === 'ventas') {
+    const q = String(url.searchParams.get('q') || '').trim();
+    let sql = "SELECT num, juego, cat, cliente, tel, vendida, cargada IS NOT NULL AS lista FROM tarjetas WHERE juego != ''";
+    const args = [];
+    if (q) {
+      if (/^\d{1,5}$/.test(q)) { sql += ' AND num = ?'; args.push(Number(q)); }
+      else { sql += ' AND (juego LIKE ? OR cliente LIKE ? OR tel LIKE ?)'; args.push(`%${q}%`, `%${q}%`, `%${q}%`); }
+    }
+    sql += ' ORDER BY vendida DESC LIMIT 40';
+    return json((await db.prepare(sql).bind(...args).all()).results);
+  }
+  return json({ error: 'No existe' }, 404);
 }
 
 async function admin(req, env, ruta) {
@@ -277,6 +346,7 @@ async function admin(req, env, ruta) {
 
   if (ruta === 'ajustes') {
     if (req.method === 'POST') {
+      if (body.pin_emp && String(body.pin_emp).trim().length < 6) return json({ error: 'La clave de empleados tiene que tener al menos 6 caracteres' }, 400);
       const stmts = Object.keys(AJUSTES_INICIALES).filter((k) => k in body).map((k) =>
         db.prepare('INSERT INTO ajustes (clave, valor) VALUES (?, ?) ON CONFLICT(clave) DO UPDATE SET valor = excluded.valor')
           .bind(k, String(body[k] ?? '').trim()));
@@ -321,6 +391,11 @@ async function api(req, env, p) {
   if (p === '/api/ver' && req.method === 'POST') return ver(req, env);
   if (p === '/api/login' && req.method === 'POST') return login(req, env);
   if (p === '/api/salir') return json({ ok: true }, 200, { 'Set-Cookie': 'eg=; Path=/; Max-Age=0' });
+  if (p === '/api/elogin' && req.method === 'POST') return loginEmp(req, env);
+  if (p.startsWith('/api/e/')) {
+    if (!(await esEmpleado(req, env)) && !(await esAdmin(req, env))) return json({ error: 'login' }, 401);
+    return empleado(req, env, p.slice(7));
+  }
   if (p.startsWith('/api/a/')) {
     if (!(await esAdmin(req, env))) return json({ error: 'login' }, 401);
     return admin(req, env, p.slice(7));
@@ -345,6 +420,7 @@ export default {
       if (t) return Response.redirect(url.origin + '/?t=' + t[1], 302);
       if (p === '/') return pagina(env, req, 'ver');
       if (p === '/panel' || p === '/panel/') return pagina(env, req, 'panel');
+      if (p === '/ventas' || p === '/ventas/') return pagina(env, req, 'ventas');
       return env.ASSETS.fetch(req);
     } catch (e) {
       return json({ error: 'Error del servidor', detalle: String(e && e.message || e) }, 500);
