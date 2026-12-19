@@ -121,16 +121,12 @@ function mostrar(d) {
           el('b', { class: 'orb', style: 'font-size:20px;letter-spacing:1px' }, d.codigo)), bc),
         d.nota ? el('div', { style: 'padding-top:8px;color:#555' }, d.nota) : null));
     } else {
-      const bm = el('button', { class: 'cp' }, 'Copiar');
-      bm.onclick = () => copiar(d.mail, bm);
       const passTxt = el('b', {}, '••••••••');
       const bv = el('button', { class: 'cp' }, 'Ver');
-      const bp = el('button', { class: 'cp' }, 'Copiar');
       bv.onclick = () => { const o = passTxt.textContent === d.pass; passTxt.textContent = o ? '••••••••' : d.pass; bv.textContent = o ? 'Ver' : 'Ocultar'; };
-      bp.onclick = () => copiar(d.pass, bp);
       r.append(el('div', { class: 'caja cred' },
-        el('div', { class: 'fila' }, el('div', {}, el('small', {}, 'Mail de la cuenta'), el('b', {}, d.mail)), bm),
-        el('div', { class: 'fila' }, el('div', {}, el('small', {}, 'Contraseña'), passTxt), el('div', { style: 'display:flex;gap:6px' }, bv, bp)),
+        el('div', { class: 'fila' }, el('div', {}, el('small', {}, 'Mail de la cuenta'), el('b', {}, d.mail))),
+        el('div', { class: 'fila' }, el('div', {}, el('small', {}, 'Contraseña'), passTxt), bv),
         d.nota ? el('div', { style: 'padding-top:8px;color:#555' }, d.nota) : null));
     }
 
