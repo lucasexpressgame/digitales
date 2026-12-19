@@ -498,7 +498,7 @@ async function cargarCats() {
     <div><label>Nombre</label><input class="c-nombre" value="${esc(c.nombre)}"></div>
     <div><label>Link del video (YouTube)</label><input class="c-video" value="${esc(c.video)}" placeholder="https://youtu.be/..."></div>
     <div><label>Qué se entrega</label><select class="c-tipo"><option value="cuenta">Cuenta (mail y contraseña)</option><option value="codigo" ${c.tipo === 'codigo' ? 'selected' : ''}>Código</option></select></div>
-    <div class="full"><label>Pasos (uno por renglón)</label><textarea class="c-pasos" rows="5">${esc(c.pasos)}</textarea></div>
+    <div class="full"><label>Pasos (uno por renglón; con ! adelante sale como Importante)</label><textarea class="c-pasos" rows="5">${esc(c.pasos)}</textarea></div>
     <div class="full acc"><button class="btn tq c-ok">GUARDAR</button><span class="msg c-msg"></span></div></div>`).join('');
   $$('#cats .cat').forEach((d) => $('.c-ok', d).onclick = async () => {
     const c = CATS[d.dataset.i];
