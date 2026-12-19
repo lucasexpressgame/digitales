@@ -90,7 +90,7 @@ tbody tr{cursor:pointer}tbody tr:hover{background:#f6f6f4}
 @media(max-width:640px){.form{grid-template-columns:1fr}th:nth-child(3),td:nth-child(3){display:none}}
 </style></head>
 <body>
-<div class="top"><img src="logo.png" alt=""><div class="tit">ENTREGAS DIGITALES</div><a class="btn oculto" id="claude" target="_blank" style="font-size:15px;padding:8px 14px;background:#F6A023;color:#1A1837;text-decoration:none">🎨 Pedir etiqueta</a><button class="btn gr oculto" id="salir" style="font-size:15px;padding:8px 14px">Salir</button></div>
+<div class="top"><img src="logo.png" alt="Inicio" id="inicio" title="Volver a Tarjetas" style="cursor:pointer"><div class="tit">ENTREGAS DIGITALES</div><a class="btn oculto" id="claude" target="_blank" style="font-size:15px;padding:8px 14px;background:#F6A023;color:#1A1837;text-decoration:none">🎨 Pedir etiqueta</a><button class="btn gr oculto" id="salir" style="font-size:15px;padding:8px 14px">Salir</button></div>
 
 <div class="wrap">
   <div id="login" class="caja oculto">
@@ -580,6 +580,16 @@ $$('.tabs .btn').forEach((b) => b.onclick = () => {
   if (b.dataset.v === 'ban') cargarBans();
   if (b.dataset.v === 'aju') cargarAjustes();
 });
+
+// logo: vuelve a la lista de tarjetas
+$('#inicio').onclick = () => {
+  if ($('#app').classList.contains('oculto')) return;
+  $('.tabs .btn[data-v=tar]').click();
+  $('#editor').classList.add('oculto');
+  $('#q').value = '';
+  cargarLista();
+  window.scrollTo(0, 0);
+};
 
 async function arrancar() {
   try {
