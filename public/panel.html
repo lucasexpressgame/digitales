@@ -90,7 +90,7 @@ tbody tr{cursor:pointer}tbody tr:hover{background:#f6f6f4}
 @media(max-width:640px){.form{grid-template-columns:1fr}th:nth-child(3),td:nth-child(3){display:none}}
 </style></head>
 <body>
-<div class="top"><img src="logo.png" alt=""><div class="tit">ENTREGAS DIGITALES</div><a class="btn oculto" id="claude" target="_blank" style="font-size:15px;padding:8px 14px;background:#F6A023;color:#1A1837;text-decoration:none">🎨 Pedir etiqueta</a><button class="btn gr oculto" id="salir" style="font-size:15px;padding:8px 14px">Salir</button></div>
+<div class="top"><img src="logo.png" alt="Inicio" id="inicio" title="Volver a Tarjetas" style="cursor:pointer"><div class="tit">ENTREGAS DIGITALES</div><a class="btn oculto" id="claude" target="_blank" style="font-size:15px;padding:8px 14px;background:#F6A023;color:#1A1837;text-decoration:none">🎨 Pedir etiqueta</a><button class="btn gr oculto" id="salir" style="font-size:15px;padding:8px 14px">Salir</button></div>
 
 <div class="wrap">
   <div id="login" class="caja oculto">
@@ -498,7 +498,7 @@ async function cargarCats() {
     <div><label>Nombre</label><input class="c-nombre" value="${esc(c.nombre)}"></div>
     <div><label>Link del video (YouTube)</label><input class="c-video" value="${esc(c.video)}" placeholder="https://youtu.be/..."></div>
     <div><label>Qué se entrega</label><select class="c-tipo"><option value="cuenta">Cuenta (mail y contraseña)</option><option value="codigo" ${c.tipo === 'codigo' ? 'selected' : ''}>Código</option></select></div>
-    <div class="full"><label>Pasos (uno por renglón)</label><textarea class="c-pasos" rows="5">${esc(c.pasos)}</textarea></div>
+    <div class="full"><label>Pasos (uno por renglón; con ! adelante sale como Importante)</label><textarea class="c-pasos" rows="5">${esc(c.pasos)}</textarea></div>
     <div class="full acc"><button class="btn tq c-ok">GUARDAR</button><span class="msg c-msg"></span></div></div>`).join('');
   $$('#cats .cat').forEach((d) => $('.c-ok', d).onclick = async () => {
     const c = CATS[d.dataset.i];
@@ -580,6 +580,16 @@ $$('.tabs .btn').forEach((b) => b.onclick = () => {
   if (b.dataset.v === 'ban') cargarBans();
   if (b.dataset.v === 'aju') cargarAjustes();
 });
+
+// logo: vuelve a la lista de tarjetas
+$('#inicio').onclick = () => {
+  if ($('#app').classList.contains('oculto')) return;
+  $('.tabs .btn[data-v=tar]').click();
+  $('#editor').classList.add('oculto');
+  $('#q').value = '';
+  cargarLista();
+  window.scrollTo(0, 0);
+};
 
 async function arrancar() {
   try {

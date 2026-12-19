@@ -21,6 +21,8 @@ body{max-width:520px;margin:0 auto;background:#f1f1ef}
 .fila b{font-size:17px;word-break:break-all}
 .cp{font-family:Oswald,sans-serif;background:var(--n);color:#fff;border:0;border-radius:8px;padding:10px 14px;font-size:16px;white-space:nowrap}
 .pasos ol{padding-left:22px;line-height:1.6;margin:8px 0 0}
+.imp{border-left:6px solid #F6A023;background:#FFF6E6}
+.imp ul{padding-left:20px;line-height:1.6;margin:6px 0 0}
 .video{aspect-ratio:16/9;border-radius:12px;overflow:hidden;background:var(--n)}
 .video iframe{width:100%;height:100%;border:0}
 .ban{display:block;margin:12px;border-radius:14px;overflow:hidden;color:#fff;text-decoration:none;font-family:Oswald,sans-serif}
@@ -133,7 +135,11 @@ function mostrar(d) {
     }
 
     if (d.cat) {
-      const pasos = (d.cat.pasos || '').split('\n').map((s) => s.trim()).filter(Boolean);
+      const lineas = (d.cat.pasos || '').split('\n').map((s) => s.trim()).filter(Boolean);
+      const imp = lineas.filter((s) => s.startsWith('!')).map((s) => s.slice(1).trim()).filter(Boolean);
+      const pasos = lineas.filter((s) => !s.startsWith('!'));
+      if (imp.length) r.append(el('div', { class: 'caja imp' },
+        el('h3', { style: 'margin:0' }, '⚠️ Importante'), el('ul', {}, ...imp.map((p) => el('li', {}, p)))));
       if (pasos.length) r.append(el('div', { class: 'caja pasos' },
         el('h3', { style: 'margin:0' }, d.codigo ? 'Cómo canjearlo' : 'Cómo descargarlo'), el('ol', {}, ...pasos.map((p) => el('li', {}, p)))));
       const v = videoEmbed(d.cat.video);
